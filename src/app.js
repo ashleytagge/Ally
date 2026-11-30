@@ -81,15 +81,15 @@ function switchCondition(cond) {
 function showDialog(content) { dialog.innerHTML = `<button class="icon-button dialog-close" data-action="close" aria-label="Close dialog">${icon('close')}</button>${content}`; dialog.showModal(); }
 function render() {
   if (view === 'welcome') { app.innerHTML = welcome(); return; }
-  app.innerHTML = `<div class="shell"><aside class="sidebar"><button class="brand" data-action="home" aria-label="Ally home">${brand}</button><div class="sidebar-caption">Your care, a little clearer.</div><nav aria-label="Main navigation">${[['dashboard', 'grid', 'My dashboard'], ['providers', 'search', 'Find care'], ['saved', 'bookmark', 'Saved providers'], ['resources', 'book', 'Learn & prepare']].map(([v, i, label]) => `<button data-view="${v}" ${view === v ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${v === 'saved' ? `<span class="nav-count">${session.saved.length}</span>` : ''}</button>`).join('')}</nav><div class="sidebar-bottom"><button class="text-button" data-action="about">About this prototype ${icon('external')}</button></div></aside><div class="workspace"><header class="topbar"><div class="topbar-right"><span class="topbar-proto">Interactive prototype</span><button class="profile-button" data-action="profile" aria-label="Edit your care preferences">${icon('user')}</button></div></header><main id="main" tabindex="-1">${view === 'dashboard' ? dashboard() : view === 'resources' ? resourcePage() : directory()}</main><footer><span>Ally helps you navigate care. It does not provide medical advice.</span></footer></div></div>${comparison.length ? compareBar() : ''}`;
-  document.title = `Ally · ${ {dashboard: 'My dashboard', providers: 'Find care', saved: 'Saved providers', resources: 'Learn & prepare'}[view] }`;
+  app.innerHTML = `<div class="shell"><aside class="sidebar"><button class="brand" data-action="home" aria-label="Ally home">${brand}</button><div class="sidebar-caption">Your care, a little clearer.</div><nav aria-label="Main navigation">${[['dashboard', 'grid', 'My dashboard'], ['providers', 'search', 'Find care'], ['saved', 'bookmark', 'Saved providers'], ['saved-suggestions', 'leaf', 'Saved suggestions'], ['resources', 'book', 'Learn & prepare']].map(([v, i, label]) => `<button data-view="${v}" ${view === v ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${v === 'saved' ? `<span class="nav-count">${session.saved.length}</span>` : v === 'saved-suggestions' ? `<span class="nav-count">${(session.savedSuggestions || []).length}</span>` : ''}</button>`).join('')}</nav><div class="sidebar-bottom"><button class="text-button" data-action="about">About this prototype ${icon('external')}</button></div></aside><div class="workspace"><header class="topbar"><div class="topbar-right"><span class="topbar-proto">Interactive prototype</span><button class="profile-button" data-action="profile" aria-label="Edit your care preferences">${icon('user')}</button></div></header><main id="main" tabindex="-1">${view === 'dashboard' ? dashboard() : view === 'resources' ? resourcePage() : view === 'saved-suggestions' ? savedSuggestionsPage() : directory()}</main><footer><span>Ally helps you navigate care. It does not provide medical advice.</span></footer></div></div>${comparison.length ? compareBar() : ''}`;
+  document.title = `Ally · ${ {dashboard: 'My dashboard', providers: 'Find care', saved: 'Saved providers', 'saved-suggestions': 'Saved suggestions', resources: 'Learn & prepare'}[view] }`;
 }
 function botanical() {
   return `<svg class="botanical" viewBox="0 0 360 340" fill="none" aria-hidden="true"><circle cx="183" cy="169" r="131" fill="#e3e9da"/><circle cx="223" cy="128" r="82" fill="#d9e3cf"/><path d="M170 301c8-71 21-133 57-222M179 241c-35-17-55-43-68-76M194 192c28-12 57-23 84-57" stroke="#5d7b5e" stroke-width="2"/><path d="M215 109c-15-51 27-74 48-70 6 34-8 60-48 70ZM200 157c-36-20-36-62-13-80 23 20 28 47 13 80ZM198 180c44 4 75-15 81-45-36-13-65 5-81 45ZM178 236c-41-3-68-30-65-66 36 4 59 29 65 66ZM178 257c46 9 80-4 92-34-34-20-70-6-92 34Z" fill="#99af88"/><path d="M215 109c10-11 25-23 36-46M200 157c-5-28-9-44-13-61M198 180c30-12 46-19 68-34M178 236c-27-24-42-42-55-58M178 257c31-10 50-15 78-26" stroke="#5d7b5e" stroke-width="1.4"/><circle cx="89" cy="101" r="5" fill="#bdc9ad"/><circle cx="290" cy="238" r="4" fill="#bdc9ad"/></svg>`;
 }
 function welcome() {
   document.title = 'Ally · A little clarity, a next step';
-  return `<div class="welcome"><header><div class="brand">${brand}</div><button class="text-button" data-action="about">About the prototype ${icon('external')}</button></header><main id="main"><section class="welcome-copy"><span class="eyebrow">YOUR HEALTHCARE ADVOCATE</span><h1 tabindex="-1">A new diagnosis.<br>A little clarity.<br><em>An ally by your side.</em></h1><p>Finding care can feel like a lot. Ally helps women with new autoimmune diagnoses explore providers, organize options, and take the next small step.</p><div class="welcome-actions"><button class="primary" data-action="onboard">Let’s get started ${icon('arrow')}</button><button class="secondary" data-action="demo">Explore the demo</button></div><small>No account needed. Use example information to try it out.</small></section><div class="welcome-illustration">${botanical()}<div class="welcome-note">${icon('leaf')}<span>You don’t have to figure<br>everything out today.</span></div></div><div class="welcome-details"><div><span>01</span><strong>Tell us a little</strong><p>Your diagnosis, plan, and location.</p></div><div><span>02</span><strong>Explore your options</strong><p>Find, compare, and save care.</p></div><div><span>03</span><strong>Take your next step</strong><p>Prepare for a conversation.</p></div></div><p class="welcome-disclaimer">A working prototype with fictional providers. Insurance, distances, and availability are sample values, never verified. Ally does not provide medical advice.</p></main></div>`;
+  return `<div class="welcome"><header><div class="brand">${brand}</div><button class="text-button" data-action="about">About the prototype ${icon('external')}</button></header><main id="main"><section class="welcome-copy"><span class="eyebrow">YOUR HEALTHCARE ADVOCATE</span><h1 tabindex="-1">A new diagnosis.<br>A little clarity.<br><em>An ally by your side.</em></h1><p>Finding care can feel like a lot. Ally helps women with new autoimmune diagnoses explore providers, organize options, and take the next small step.</p><div class="welcome-actions"><button class="primary" data-action="onboard">Let’s get started ${icon('arrow')}</button><button class="secondary" data-action="demo">Explore the demo</button><button class="secondary" data-action="walkthrough">Take a walkthrough</button></div><small>No account needed. Use example information to try it out.</small></section><div class="welcome-illustration">${botanical()}<div class="welcome-note">${icon('leaf')}<span>You don’t have to figure<br>everything out today.</span></div></div><div class="welcome-details"><div><span>01</span><strong>Tell us a little</strong><p>Your diagnosis, plan, and location.</p></div><div><span>02</span><strong>Explore your options</strong><p>Find, compare, and save care.</p></div><div><span>03</span><strong>Take your next step</strong><p>Prepare for a conversation.</p></div></div><p class="welcome-disclaimer">A working prototype with fictional providers. Insurance, distances, and availability are sample values, never verified. Ally does not provide medical advice.</p></main></div>`;
 }
 function profileForm(edit = false) {
   const p = session.profile || demoProfile;
@@ -97,6 +97,30 @@ function profileForm(edit = false) {
 }
 function banner() { return `<div class="sample-banner"><span class="sample-tag">DEMO DATA</span><p>All providers are fictional. Plan matches, distances, and appointment times are examples. <button data-action="about">How this works</button></p></div>`; }
 function pageHeading(eyebrow, title, sub, action = '') { return `<div class="page-heading"><div><span class="eyebrow">${eyebrow}</span><h1 tabindex="-1">${title}</h1><p>${sub}</p></div>${action}</div>`; }
+function careGaps(syms, treats) {
+  const gapItems = [];
+  syms.forEach(sym => {
+    const severity = sym.severity === 3 ? 'Significant' : sym.severity === 2 ? 'Moderate' : 'Mild';
+    gapItems.push({
+      id: `sym-${sym.id}`,
+      title: `${sym.name}: ${severity}`,
+      detail: 'Ask which tests or next steps could help clarify this symptom.',
+      question: `What could explain or help improve my ${sym.name.toLowerCase()}, which I rated ${severity.toLowerCase()}?`,
+      diagnosis: focusedCondition(),
+    });
+  });
+  treats.forEach(treat => {
+    const status = treat.status === 'working' ? 'Working well' : treat.status === 'partial' ? 'Partly helpful' : treat.status === 'not-working' ? 'Not working' : 'Needs follow-up';
+    gapItems.push({
+      id: `treat-${treat.id}`,
+      title: `${treat.name}: ${status}`,
+      detail: status === 'Working well' ? 'Discuss what to monitor and whether the plan should continue.' : 'Discuss alternatives, dose changes, or side effects.',
+      question: status === 'Working well' ? `What should I monitor while continuing ${treat.name}?` : `My ${treat.name} is ${status.toLowerCase()}. What alternatives or changes should we consider?`,
+      diagnosis: focusedCondition(),
+    });
+  });
+  return gapItems.slice(0, 6);
+}
 function dashboard() {
   const p = session.profile;
   const myProvs = session.myProviders || [];
@@ -125,7 +149,10 @@ function dashboard() {
 
   const askDoctorSection = `<section class="dash-ask-doctor" id="dash-ask">
     <div class="dash-ask-head"><span class="eyebrow">PERSONALIZED SUGGESTIONS</span><h2>Ask your doctor about</h2></div>
-    ${hasData ? `<div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p>Ally is preparing suggestions based on your care…</p></div>` : `<p class="dash-ask-empty">Add your symptoms and treatments above and Ally will suggest questions and options to bring up at your next appointment — based on what's working and what isn't.</p>`}
+    ${hasData ? `<div class="care-gap-grid">${careGaps(syms, treats).map(gap => {
+      const saved = (session.savedSuggestions || []).some(s => s.id === gap.id);
+      return `<article class="care-gap-card"><div><span class="gap-label">Care gap</span><strong>${escape(gap.title)}</strong><p>${escape(gap.detail)}</p></div><button class="text-button gap-save${saved ? ' is-saved' : ''}" data-save-suggestion="${escape(gap.id)}" aria-pressed="${saved}">${icon(saved ? 'check' : 'bookmark')} ${saved ? 'Saved' : 'Save suggestion'}</button></article>`;
+    }).join('')}</div>` : `<p class="dash-ask-empty">Add symptoms and treatments to see specific gaps to discuss.</p>`}
   </section>`;
 
   return `${prefStrip}<div class="dash-grid">${providersCard}${symptomsCard}</div>${treatmentsCard}${askDoctorSection}`;
@@ -133,15 +160,23 @@ function dashboard() {
 
 function providerCard(p, compact = false) {
   const saved = session.saved.includes(p.id);
-  return `<article class="provider-card ${compact ? 'compact' : ''}"><div class="provider-top"><div class="avatar ${p.color}">${p.initials}</div><div class="provider-name"><h3>Dr. ${p.name}</h3><p>${p.specialty} <span>· Sample provider</span></p></div><button class="icon-button save ${saved ? 'is-saved' : ''}" data-save="${p.id}" aria-label="${saved ? 'Unsave' : 'Save'} Dr. ${p.name}" aria-pressed="${saved}">${icon('bookmark')}</button></div><div class="provider-facts"><span class="network ${networkLabel(p, session.profile) === 'Sample plan match' ? 'match' : ''}">${icon('check')} ${networkLabel(p, session.profile)}</span><span>${icon('pin')} ${distance(p, session.profile)} mi · sample</span><span>${icon('clock')} ${p.days} days · sample</span></div>${!compact ? `<p class="provider-description">${p.description}</p><p class="why">Why shown: sample ${p.specialty.toLowerCase()} option tagged for ${escape(session.profile.condition.toLowerCase())}. This is a rule-based demo, not an AI recommendation.</p>` : ''}<div class="provider-bottom"><label class="compare-check"><input type="checkbox" data-compare="${p.id}" ${comparison.includes(p.id) ? 'checked' : ''}> Compare</label><button class="text-button" data-provider="${p.id}">View sample profile ${icon('arrow')}</button></div></article>`;
+  return `<article class="provider-card ${compact ? 'compact' : ''}"><div class="provider-top"><div class="avatar ${p.color}">${p.initials}</div><div class="provider-name"><h3>Dr. ${p.name}</h3><p>${p.specialty}</p></div><button class="icon-button save ${saved ? 'is-saved' : ''}" data-save="${p.id}" aria-label="${saved ? 'Unsave' : 'Save'} Dr. ${p.name}" aria-pressed="${saved}">${icon('bookmark')}</button></div><div class="provider-facts"><span class="rating">${p.rating ? `★ ${p.rating}` : 'New provider'}</span><span class="network ${networkLabel(p, session.profile) === 'Sample plan match' ? 'match' : ''}">${icon('check')} ${networkLabel(p, session.profile)}</span><span>${icon('pin')} ${distance(p, session.profile)} mi</span><span>${icon('clock')} ${p.days} days</span></div>${!compact ? `<div class="provider-review"><strong>Most helpful review</strong><p>“${escape(p.reviews[0].text)}”</p></div>` : ''}<div class="provider-bottom"><label class="compare-check"><input type="checkbox" data-compare="${p.id}" ${comparison.includes(p.id) ? 'checked' : ''}> Compare</label><button class="text-button" data-provider="${p.id}">View profile ${icon('arrow')}</button></div></article>`;
 }
 function filterControls() {
   const userConds = Array.isArray(session.profile?.conditions) ? session.profile.conditions : [session.profile?.condition].filter(Boolean);
-  return `<div class="filter-panel"><div class="search-field">${icon('search')}<input type="search" id="provider-search" aria-label="Search providers by name or specialty" placeholder="Search name or specialty" value="${escape(filters.query)}"></div><div class="filter-row">${userConds.length > 1 ? `<label>Diagnosis<select id="condition-filter">${userConds.map(c => `<option value="${escape(c)}" ${focusedCondition() === c ? 'selected' : ''}>${escape(c)}</option>`).join('')}</select></label>` : ''}<label>Sort<select data-filter="distance"><option value="any" ${filters.distance === 'any' ? 'selected' : ''}>Any distance</option><option value="near" ${filters.distance === 'near' ? 'selected' : ''}>Closest first</option></select></label><label class="filter-toggle"><input type="checkbox" data-filter="inNetwork" ${filters.inNetwork ? 'checked' : ''}> In-network only</label></div></div>`;
+  const diagnosisOptions = [`<option value="all" ${filters.diagnosis === 'all' ? 'selected' : ''}>All diagnoses</option>`, ...userConds.map(c => `<option value="${escape(c)}" ${filters.diagnosis === c ? 'selected' : ''}>${escape(c)}</option>`)];
+  return `<div class="filter-panel"><div class="search-field">${icon('search')}<input type="search" id="provider-search" list="provider-search-suggestions" aria-label="Search providers by name or specialty" placeholder="Try “Endocrinology” or a doctor name" value="${escape(filters.query)}"></div><datalist id="provider-search-suggestions"><option value="Endocrinology"><option value="Rheumatology"><option value="Gastroenterology"><option value="Primary care"><option value="Maya Chen"><option value="Sarah Williams"></datalist><div class="filter-row"><label>Diagnosis<select data-filter="diagnosis">${diagnosisOptions.join('')}</select></label><label>Distance<select data-filter="distance"><option value="any" ${filters.distance === 'any' ? 'selected' : ''}>Any radius</option><option value="5" ${filters.distance === '5' ? 'selected' : ''}>Within 5 miles</option><option value="10" ${filters.distance === '10' ? 'selected' : ''}>Within 10 miles</option><option value="25" ${filters.distance === '25' ? 'selected' : ''}>Within 25 miles</option></select></label><label>Rating<select data-filter="rating"><option value="any" ${filters.rating === 'any' ? 'selected' : ''}>Any rating</option><option value="4.5" ${filters.rating === '4.5' ? 'selected' : ''}>4.5 stars and up</option><option value="4" ${filters.rating === '4' ? 'selected' : ''}>4 stars and up</option></select></label><label>Clinic size<select data-filter="clinicSize"><option value="any" ${filters.clinicSize === 'any' ? 'selected' : ''}>Any size</option><option value="small" ${filters.clinicSize === 'small' ? 'selected' : ''}>Small · up to 5</option><option value="medium" ${filters.clinicSize === 'medium' ? 'selected' : ''}>Medium · 6–15</option><option value="large" ${filters.clinicSize === 'large' ? 'selected' : ''}>Large · 16+</option></select></label></div></div>`;
 }
 function directory() {
   const saved = view === 'saved';
   return `${pageHeading(saved ? 'YOUR SHORTLIST' : 'FIND YOUR NEXT STEP', saved ? 'Care worth coming back to.' : 'Find care, with a little clarity.', saved ? 'Your saved sample providers. Explore the details when you’re ready.' : `Care options for ${escape(focusedCondition())} in ${locations[session.profile.location].label}.`, `<button class="secondary" data-action="profile">Edit preferences</button>`)}${saved ? '<p class="small muted">Saved providers follow your diagnosis preference. Change it back to see providers saved for another diagnosis.</p>' : ''}${filterControls()}<div id="provider-results">${providerResults()}</div>`;
+}
+function savedSuggestionsPage() {
+  const saved = session.savedSuggestions || [];
+  const diagnosisFilter = filters.diagnosis || 'all';
+  const visible = saved.filter(s => diagnosisFilter === 'all' || s.diagnosis === diagnosisFilter);
+  const conds = Array.isArray(session.profile?.conditions) ? session.profile.conditions : [session.profile?.condition].filter(Boolean);
+  return `${pageHeading('YOUR NOTES', 'Saved suggestions', 'Questions and gaps kept for your next appointment.', `<label class="saved-suggestion-filter">Diagnosis<select data-filter="diagnosis"><option value="all" ${diagnosisFilter === 'all' ? 'selected' : ''}>All diagnoses</option>${conds.map(c => `<option value="${escape(c)}" ${diagnosisFilter === c ? 'selected' : ''}>${escape(c)}</option>`).join('')}</select></label>`)}${visible.length ? `<div class="saved-suggestion-grid">${visible.map(s => `<article class="care-gap-card"><div><span class="gap-label">${escape(s.diagnosis || 'Your care')}</span><strong>${escape(s.title)}</strong><p>${escape(s.detail)}</p><blockquote>${escape(s.question)}</blockquote></div><button class="text-button" data-unsave-suggestion="${escape(s.id)}">${icon('close')} Remove</button></article>`).join('')}</div>` : `<div class="empty">${icon('leaf')}<h2>No saved suggestions.</h2><p>Save a care gap from your dashboard.</p><button class="secondary" data-view="dashboard">Open dashboard</button></div>`}`;
 }
 function providerResults() {
   const aiS = getAIState();
@@ -152,7 +187,9 @@ function providerResults() {
     let list = aiS.results.providers;
     if (filters.query) list = list.filter(p => `${p.name} ${p.specialty || ''}`.toLowerCase().includes(filters.query.toLowerCase()));
     if (filters.inNetwork) list = list.filter(p => p.insurance?.status === 'in_network');
-    if (filters.distance === 'near') list = [...list].sort((a, b) => (a.distanceMiles || 0) - (b.distanceMiles || 0));
+    if (filters.distance !== 'any') list = list.filter(p => (p.distanceMiles || 0) <= Number(filters.distance));
+    if (filters.rating !== 'any') list = list.filter(p => (p.rating || 0) >= Number(filters.rating));
+    if (filters.diagnosis !== 'all') list = list.filter(p => `${p.specialty || ''}`.toLowerCase().includes(filters.diagnosis.toLowerCase().split(' ')[0]) || p.specialties?.includes?.(filters.diagnosis));
     return `<div class="results-toolbar"><p role="status"><strong>${list.length}</strong> provider${list.length === 1 ? '' : 's'} found <span>· ${escape(locations[session.profile.location]?.label || session.profile.location)}</span></p></div>${list.length ? `<div class="provider-grid">${list.map(p => agentProviderCard(p)).join('')}</div>` : `<div class="empty">${icon('search')}<h2>No providers found.</h2><p>Try adjusting your preferences.</p></div>`}<p class="small muted" style="margin-top:1.5rem;text-align:center">Results from Ally’s AI · Always call providers to verify insurance, availability, and details before booking.</p>`;
   }
   const list = findProviders({ ...session.profile, condition: focusedCondition() }, filters, view === 'saved' ? session.saved : null);
@@ -173,7 +210,7 @@ function showComparison() {
 }
 function showProvider(id) {
   const p = providers.find(p => p.id === id);
-  showDialog(`<span class="sample-tag">FICTIONAL SAMPLE PROVIDER</span><div class="detail-heading"><span class="avatar ${p.color}">${p.initials}</span><div><h2>Dr. ${p.name}</h2><p>${p.specialty} · ${locations[session.profile.location].label}</p></div></div><p>${p.description}</p><dl class="detail-facts"><div><dt>Insurance</dt><dd>${networkLabel(p, session.profile)}<small>Example plans: ${p.plans.join(', ')}. Not verified for any real clinician or exact plan.</small></dd></div><div><dt>Distance</dt><dd>${distance(p, session.profile)} miles <small>Fictional distance from the selected sample area.</small></dd></div><div><dt>Availability</dt><dd>In ${p.days} days <small>Illustrative only. No live scheduling system.</small></dd></div></dl><div class="why-box"><strong>Why Ally surfaced this option</strong><p>The fixture is tagged for ${escape(session.profile.condition.toLowerCase())}. Plan matching compares your company selection with a fictional list. This is a deterministic demonstration, not medical guidance or live AI.</p></div><div class="detail-actions"><button class="primary" data-book="${p.id}">Try demo booking ${icon('arrow')}</button><button class="secondary" data-phone="${p.id}">Preview phone action</button><button class="text-button" data-save="${p.id}">${session.saved.includes(p.id) ? 'Unsave provider' : 'Save provider'}</button></div><p class="small muted">A demo booking creates a session-only reminder, never a real appointment.</p>`);
+  showDialog(`<span class="sample-tag">FICTIONAL SAMPLE PROVIDER</span><div class="detail-heading"><span class="avatar ${p.color}">${p.initials}</span><div><h2>Dr. ${p.name}</h2><p>${p.specialty} · ${locations[session.profile.location].label}</p></div></div><dl class="detail-facts"><div><dt>Rating</dt><dd>${p.rating}★ <small>${p.reviews.length} fictional reviews · Clinic size: ${p.clinicSize} providers</small></dd></div><div><dt>Insurance</dt><dd>${networkLabel(p, session.profile)}<small>Example plans: ${p.plans.join(', ')}.</small></dd></div><div><dt>Distance</dt><dd>${distance(p, session.profile)} miles</dd></div><div><dt>Availability</dt><dd>In ${p.days} days</dd></div></dl><div class="provider-review"><strong>Helpful reviews</strong>${p.reviews.slice(0,2).map(r => `<p>“${escape(r.text)}” <small>${r.helpful} found helpful</small></p>`).join('')}<small>AI summary: Review themes emphasize clear communication and time for questions.</small></div><div class="detail-actions"><button class="primary" data-book="${p.id}">Try demo booking ${icon('arrow')}</button><button class="secondary" data-phone="${p.id}">Call to book</button><button class="text-button" data-save="${p.id}">${session.saved.includes(p.id) ? 'Unsave provider' : 'Save provider'}</button></div>`);
 }
 function showBooking(id) {
   const p = providers.find(p => p.id === id);
@@ -184,6 +221,9 @@ function appointments() {
   return session.appointments.length ? `<section class="appointment-panel"><span class="eyebrow">PRACTICE YOUR NEXT STEP</span><h3>Demo appointments</h3><p class="small muted">Not real bookings. Nothing was sent.</p>${session.appointments.map((a, i) => `<div class="appointment"><strong>Dr. ${providers.find(p => p.id === a.id).name}</strong><span>${escape(a.date)} · ${escape(a.time)}</span><button class="text-button" data-cancel="${i}">Remove demo appointment</button></div>`).join('')}</section>` : '';
 }
 function about() { showDialog(`<span class="eyebrow">ABOUT THIS PROTOTYPE</span><h2>Support, with clear boundaries.</h2><p>Ally is an initial healthcare navigation prototype for women with new autoimmune diagnoses, based on the Ally product pitch.</p><ul class="about-list"><li><strong>Fictional care directory.</strong> Names, plans, distances, phone numbers, and appointment openings are sample data. They are not verified.</li><li><strong>A scripted advocate.</strong> Ally uses simple matching rules. There is no live AI, diagnosis, or treatment advice.</li><li><strong>Session-only preferences.</strong> Your selections, saves, checklist, and demo appointments stay in this browser session. No analytics or account.</li><li><strong>Real educational links.</strong> Resources open NIH websites. Those sites have their own privacy policies.</li><li><strong>Research status.</strong> No prior user study was provided. Design choices are hypotheses from the product brief, not validated findings.</li></ul><button class="secondary" data-action="clear-session">Clear session & return to welcome</button>`); }
+function showWalkthrough() {
+  showDialog(`<span class="eyebrow">GUIDED DEMO</span><h2>A quick walk through Ally.</h2><ol class="walkthrough-list"><li><strong>Set up your care</strong><p>Choose diagnoses, insurance, and a sample area.</p><button class="text-button" data-action="walkthrough-start" data-step="onboard">Start setup ${icon('arrow')}</button></li><li><strong>Find care</strong><p>Search by name or specialty, then filter by distance, rating, or clinic size.</p></li><li><strong>Compare and save</strong><p>See star ratings, helpful reviews, and save providers.</p></li><li><strong>Prepare questions</strong><p>Turn symptom and treatment gaps into saved questions.</p></li><li><strong>Explore resources</strong><p>Open condition-specific educational information.</p></li></ol>`);
+}
 
 // --- Phase 2 dashboard dialog functions ---
 function showAddProviderDialog(editId = null) {
@@ -256,6 +296,7 @@ function agentProviderCard(p, compact = false) {
   const initials = (words[0][0] + (words[words.length - 1][0] || '')).toUpperCase();
   const palette = ['teal', 'sage', 'rose', 'warm', 'slate'];
   const colorClass = palette[p.id.split('').reduce((a, c) => (a + c.charCodeAt(0)) & 0xff, 0) % palette.length];
+  const saved = session.saved.includes(p.id);
   return `<article class="provider-card">
     <div class="provider-top">
       <div class="avatar ${colorClass}">${initials}</div>
@@ -263,8 +304,10 @@ function agentProviderCard(p, compact = false) {
         <h3>${escape(p.name)}</h3>
         <p>${escape(p.specialty)}</p>
       </div>
+      <button class="icon-button save ${saved ? 'is-saved' : ''}" data-save="${escape(p.id)}" aria-label="${saved ? 'Unsave' : 'Save'} ${escape(p.name)}" aria-pressed="${saved}">${icon('bookmark')}</button>
     </div>
     <div class="provider-facts">
+      ${p.rating ? `<span class="rating">★ ${p.rating}</span>` : ''}
       <span class="network ${statusClass}">${icon('check')} ${statusLabel}</span>
       <span>${icon('pin')} ~${p.distanceMiles} mi</span>
       ${p.hours ? `<span>${icon('clock')} ${escape(p.hours.split(/[,;]/)[0])}</span>` : ''}
@@ -311,6 +354,7 @@ function showAgentProvider(id) {
       ${p.rating ? `<div><dt>Rating</dt><dd>${p.rating}★</dd></div>` : ''}
     </dl>
     ${p.providers && p.providers.length ? `<div class="why-box"><strong>Providers at this location</strong><ul style="margin:.5rem 0 0;padding-left:1.25rem">${p.providers.map(pr => `<li>${escape(pr.name)} · ${escape(pr.role)}</li>`).join('')}</ul></div>` : ''}
+    ${p.reviews?.length ? `<div class="provider-review"><strong>Helpful review</strong><p>“${escape(p.reviews[0].text)}”</p><small>${p.reviews[0].helpful || ''} found helpful</small></div>` : ''}
     ${p.bookingNote ? `<p class="small muted" style="margin-top:1rem">${escape(p.bookingNote)}</p>` : ''}
     <div class="detail-actions">
       <button class="primary" data-find-slots="${escape(p.id)}">Find open appointments ${icon('arrow')}</button>
@@ -327,6 +371,19 @@ document.addEventListener('click', event => {
   if (target.dataset.save) {
     const id = target.dataset.save; session.saved = session.saved.includes(id) ? session.saved.filter(s => s !== id) : [...session.saved, id]; persist();
     const openDetail = dialog.open; render(); if (openDetail) showProvider(id); toast(session.saved.includes(id) ? 'Sample provider saved to your shortlist.' : 'Provider removed from your shortlist.');
+  }
+  if (target.dataset.saveSuggestion) {
+    const id = target.dataset.saveSuggestion;
+    const gaps = careGaps(session.symptoms || [], session.treatments || []);
+    const gap = gaps.find(g => g.id === id);
+    if (!gap) return;
+    session.savedSuggestions = session.savedSuggestions || [];
+    if (!session.savedSuggestions.some(s => s.id === id)) session.savedSuggestions.push(gap);
+    persist(); render(); toast('Suggestion saved.');
+  }
+  if (target.dataset.unsaveSuggestion) {
+    session.savedSuggestions = (session.savedSuggestions || []).filter(s => s.id !== target.dataset.unsaveSuggestion);
+    persist(); render(); toast('Suggestion removed.');
   }
   if (target.dataset.provider) showProvider(target.dataset.provider);
   if (target.dataset.agentProvider) showAgentProvider(target.dataset.agentProvider);
@@ -365,8 +422,10 @@ document.addEventListener('click', event => {
   if (target.dataset.cancel !== undefined) { session.appointments.splice(Number(target.dataset.cancel), 1); persist(); render(); toast('Demo appointment removed.'); }
   switch (target.dataset.action) {
     case 'close': dialog.close(); break;
+    case 'walkthrough-start': dialog.close(); profileForm(); break;
     case 'home': navigate(session.profile ? 'dashboard' : 'welcome'); break;
     case 'demo': session.profile = { ...demoProfile }; persist(); navigate('dashboard'); break;
+    case 'walkthrough': showWalkthrough(); break;
     case 'onboard': profileForm(); break;
     case 'profile': profileForm(true); break;
     case 'about': about(); break;
@@ -374,7 +433,7 @@ document.addEventListener('click', event => {
     case 'reset-filters': filters = initialFilters(); render(); break;
     case 'compare': showComparison(); break;
     case 'clear-compare': comparison = []; render(); break;
-    case 'clear-session': session = { profile: null, saved: [], appointments: [], tasks: [], myProviders: [], symptoms: [], treatments: [] }; comparison = []; persist(); dialog.close(); navigate('welcome'); break;
+    case 'clear-session': session = { profile: null, saved: [], savedSuggestions: [], appointments: [], tasks: [], myProviders: [], symptoms: [], treatments: [] }; comparison = []; persist(); dialog.close(); navigate('welcome'); break;
     case 'add-provider': showAddProviderDialog(); break;
     case 'add-symptom': showAddSymptomDialog(); break;
     case 'add-treatment': showAddTreatmentDialog(); break;

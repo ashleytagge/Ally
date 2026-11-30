@@ -1,5 +1,5 @@
 import { providers, conditions, insurers, locations } from './data.js';
-export const initialFilters = () => ({ query: '', inNetwork: false, distance: 'any', sort: 'relevance' });
+export const initialFilters = () => ({ query: '', inNetwork: false, distance: 'any', rating: 'any', clinicSize: 'any', sort: 'relevance', diagnosis: 'all' });
 export function networkLabel(provider, profile) {
   if (!profile || !insurers.slice(0, 4).includes(profile.insurance)) return 'Coverage unknown';
   return provider.plans.includes(profile.insurance) ? 'Sample plan match' : 'No sample plan match';
@@ -12,12 +12,17 @@ export function findProviders(profile, filters, savedOnly = null) {
   const networkOnly = filters.network ?? filters.inNetwork;
   const distanceLimit = filters.distance === 'any' ? Infinity : Number(filters.distance);
   const availabilityLimit = filters.availability === 'any' ? Infinity : Number(filters.availability);
+  const diagnosis = filters.diagnosis || 'all';
+  const ratingMin = filters.rating === 'any' ? 0 : Number(filters.rating);
+  const clinicSize = filters.clinicSize || 'any';
   return providers.filter(p => !savedOnly || savedOnly.includes(p.id))
-    .filter(p => condition ? p.conditions.includes(condition) : false)
+    .filter(p => diagnosis === 'all' ? (savedOnly ? true : (condition ? p.conditions.includes(condition) : false)) : p.conditions.includes(diagnosis))
     .filter(p => `${p.name} ${p.specialty}`.toLowerCase().includes(filters.query.trim().toLowerCase()))
     .filter(p => !filters.specialty || p.specialty === filters.specialty)
     .filter(p => !networkOnly || networkLabel(p, profile) === 'Sample plan match')
     .filter(p => Number.isFinite(distanceLimit) ? distance(p, profile) <= distanceLimit : true)
+    .filter(p => (p.rating || 0) >= ratingMin)
+    .filter(p => clinicSize === 'any' || (clinicSize === 'small' ? p.clinicSize <= 5 : clinicSize === 'medium' ? p.clinicSize <= 15 : p.clinicSize > 15))
     .filter(p => Number.isFinite(availabilityLimit) ? p.days <= availabilityLimit : true)
     .sort((a, b) => filters.sort === 'distance' ? distance(a, profile) - distance(b, profile) : filters.sort === 'availability' ? a.days - b.days : Number(b.plans.includes(profile.insurance)) - Number(a.plans.includes(profile.insurance)) || a.days - b.days);
 }
@@ -26,6 +31,6 @@ export function validProfile(p) { if (!p) return false; const conds = Array.isAr
 export function readState(storage) {
   try {
     const data = JSON.parse(storage.getItem('ally-session-v1'));
-    return { profile: validProfile(data?.profile) ? data.profile : null, saved: Array.isArray(data?.saved) ? data.saved.filter(id => providers.some(p => p.id === id)) : [], appointments: Array.isArray(data?.appointments) ? data.appointments.filter(a => providers.some(p => p.id === a.id) && typeof a.date === 'string' && typeof a.time === 'string') : [], tasks: Array.isArray(data?.tasks) ? data.tasks.filter(t => ['coverage', 'questions', 'records'].includes(t)) : [], myProviders: Array.isArray(data?.myProviders) ? data.myProviders : [], symptoms: Array.isArray(data?.symptoms) ? data.symptoms : [], treatments: Array.isArray(data?.treatments) ? data.treatments : [] };
-  } catch { return { profile: null, saved: [], appointments: [], tasks: [], myProviders: [], symptoms: [], treatments: [] }; }
+    return { profile: validProfile(data?.profile) ? data.profile : null, saved: Array.isArray(data?.saved) ? data.saved.filter(id => providers.some(p => p.id === id)) : [], savedSuggestions: Array.isArray(data?.savedSuggestions) ? data.savedSuggestions : [], appointments: Array.isArray(data?.appointments) ? data.appointments.filter(a => providers.some(p => p.id === a.id) && typeof a.date === 'string' && typeof a.time === 'string') : [], tasks: Array.isArray(data?.tasks) ? data.tasks.filter(t => ['coverage', 'questions', 'records'].includes(t)) : [], myProviders: Array.isArray(data?.myProviders) ? data.myProviders : [], symptoms: Array.isArray(data?.symptoms) ? data.symptoms : [], treatments: Array.isArray(data?.treatments) ? data.treatments : [] };
+  } catch { return { profile: null, saved: [], savedSuggestions: [], appointments: [], tasks: [], myProviders: [], symptoms: [], treatments: [] }; }
 }

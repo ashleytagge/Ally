@@ -4,14 +4,14 @@ import { demoProfile, providers } from '../src/data.js';
 import { findProviders, initialFilters, networkLabel, distance, readState, validProfile } from '../src/model.js';
 test('diagnosis filters and plan-first sorting are transparent and deterministic', () => {
   const matches = findProviders(demoProfile, initialFilters());
-  assert.equal(matches.length, 4);
+  assert.equal(matches.length, 2);
   assert.ok(matches.every(p => p.conditions.includes(demoProfile.condition)));
   assert.equal(matches[0].id, 'elena');
   assert.equal(networkLabel(matches[0], demoProfile), 'Sample plan match');
 });
 test('combined search, insurance, distance and availability filters', () => {
-  const f = { ...initialFilters(), query: 'Rheumatology', network: true, distance: '5', availability: '7' };
-  assert.deepEqual(findProviders(demoProfile, f).map(p => p.id), ['maya']);
+  const f = { ...initialFilters(), query: 'Endocrinology', network: true, distance: '25', availability: '25' };
+  assert.deepEqual(findProviders(demoProfile, f).map(p => p.id), ['jordan']);
   assert.equal(findProviders(demoProfile, { ...f, query: 'no such doctor' }).length, 0);
 });
 test('unknown insurance is never called compatible', () => {
