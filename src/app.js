@@ -1,18 +1,23 @@
 import { conditions, insurers, locations, providers, resources, demoProfile } from './data.js';
 import { askAlly } from './agent1.js';
 import { findAppointmentSlots } from './agent2.js';
+import { askDoctor } from './agent3.js';
+import { fetchCoverage } from './agentCoverage.js';
 import { initialFilters, findProviders, networkLabel, distance, readState } from './model.js';
 
 const app = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
 let session;
 try { session = readState(sessionStorage); } catch { session = readState({ getItem: () => null }); }
-let view = session.profile ? 'dashboard' : 'welcome';
+let view = 'welcome';
 let filters = initialFilters();
 let comparison = [];
 let resourceQuery = '';
 let resourceTopic = 'all';
 const aiCache = {};
+let askDoctorState = 'idle'; // 'idle' | 'loading' | 'done' | 'error'
+let askDoctorResults = null;
+let askDoctorError = null;
 function getAIState(cond) { const k = cond || focusedCondition(); return aiCache[k] || { results: null, loading: false, error: null }; }
 let agentProviderCache = {};
 const bookingCache = {};
@@ -75,13 +80,11 @@ function switchCondition(cond) {
   agentProviderCache = {};
   for (const k in bookingCache) delete bookingCache[k];
   render();
-  // Fetch only if not already cached or in-flight
-  if (!aiCache[cond]?.results && !aiCache[cond]?.loading) fetchAIForCondition(cond);
 }
 function showDialog(content) { dialog.innerHTML = `<button class="icon-button dialog-close" data-action="close" aria-label="Close dialog">${icon('close')}</button>${content}`; dialog.showModal(); }
 function render() {
   if (view === 'welcome') { app.innerHTML = welcome(); return; }
-  app.innerHTML = `<div class="shell"><aside class="sidebar"><button class="brand" data-action="home" aria-label="Ally home">${brand}</button><div class="sidebar-caption">Your care, a little clearer.</div><nav aria-label="Main navigation">${[['dashboard', 'grid', 'My dashboard'], ['providers', 'search', 'Find care'], ['saved', 'bookmark', 'Saved providers'], ['saved-suggestions', 'leaf', 'Saved suggestions'], ['resources', 'book', 'Learn & prepare']].map(([v, i, label]) => `<button data-view="${v}" ${view === v ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${v === 'saved' ? `<span class="nav-count">${session.saved.length}</span>` : v === 'saved-suggestions' ? `<span class="nav-count">${(session.savedSuggestions || []).length}</span>` : ''}</button>`).join('')}</nav><div class="sidebar-bottom"><button class="text-button" data-action="about">About this prototype ${icon('external')}</button></div></aside><div class="workspace"><header class="topbar"><div class="topbar-right"><span class="topbar-proto">Interactive prototype</span><button class="profile-button" data-action="profile" aria-label="Edit your care preferences">${icon('user')}</button></div></header><main id="main" tabindex="-1">${view === 'dashboard' ? dashboard() : view === 'resources' ? resourcePage() : view === 'saved-suggestions' ? savedSuggestionsPage() : directory()}</main><footer><span>Ally helps you navigate care. It does not provide medical advice.</span></footer></div></div>${comparison.length ? compareBar() : ''}`;
+  app.innerHTML = `<div class="shell"><aside class="sidebar"><button class="brand" data-action="home" aria-label="Ally home">${brand}</button><div class="sidebar-caption">Your care, a little clearer.</div><nav aria-label="Main navigation">${[['dashboard', 'grid', 'My dashboard'], ['providers', 'search', 'Find care'], ['saved', 'bookmark', 'Saved providers'], ['saved-suggestions', 'leaf', 'Saved suggestions'], ['resources', 'book', 'Learn & prepare']].map(([v, i, label]) => `<button data-view="${v}" ${view === v ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${v === 'saved' ? `<span class="nav-count">${session.saved.length}</span>` : v === 'saved-suggestions' ? `<span class="nav-count">${(session.savedSuggestions || []).length}</span>` : ''}</button>`).join('')}</nav><div class="sidebar-bottom"><button class="text-button" data-action="about">About this prototype ${icon('external')}</button></div></aside><div class="workspace"><header class="topbar"><div class="topbar-right"><button class="text-button topbar-edit-prefs" data-action="profile">Edit preferences</button><button class="profile-button" data-action="profile" aria-label="Edit your care preferences">${icon('user')}</button></div></header><main id="main" tabindex="-1">${view === 'dashboard' ? dashboard() : view === 'resources' ? resourcePage() : view === 'saved-suggestions' ? savedSuggestionsPage() : directory()}</main><footer><span>Ally helps you navigate care. It does not provide medical advice.</span></footer></div></div>${comparison.length ? compareBar() : ''}`;
   document.title = `Ally · ${ {dashboard: 'My dashboard', providers: 'Find care', saved: 'Saved providers', 'saved-suggestions': 'Saved suggestions', resources: 'Learn & prepare'}[view] }`;
 }
 function botanical() {
@@ -93,10 +96,10 @@ function welcome() {
 }
 function profileForm(edit = false) {
   const p = session.profile || demoProfile;
-  showDialog(`<span class="eyebrow">${edit ? 'YOUR PREFERENCES' : 'LET’S START SIMPLY'}</span><h2>${edit ? 'Make this feel like you.' : 'A little about your care.'}</h2><p>These choices shape the sample options you see. Example information is welcome.</p><form id="profile-form"><fieldset class="diagnosis-fieldset"><legend>My diagnoses <span class="small muted">(select all that apply)</span></legend><div class="diagnosis-checks">${conditions.map(c => `<label class="check-label"><input type="checkbox" name="conditions" value="${escape(c)}" ${(Array.isArray(p.conditions) ? p.conditions : (p.condition ? [p.condition] : [])).includes(c) ? 'checked' : ''}>${escape(c)}</label>`).join('')}</div></fieldset><label>Insurance company<select name="insurance" required>${options(insurers, p.insurance)}</select></label><label>Location<select name="location" required>${Object.entries(locations).map(([key, loc]) => `<option value="${key}" ${key === p.location ? 'selected' : ''}>${loc.label} · ${loc.zip}</option>`).join('')}</select></label><p class="small muted">The demo supports three sample areas. Distances are fictional; no location tracking or real provider lookup is used. Insurance company selection cannot establish coverage for your specific plan.</p><div class="privacy-note">${icon('bookmark')}<span>Stored only in this browser session. No account, tracking, or AI service. Avoid entering personal medical information.</span></div><button class="primary full" type="submit">${edit ? 'Save preferences' : 'See my dashboard'} ${icon('arrow')}</button></form>`);
+  showDialog(`<h2>Let’s start simply.</h2><form id="profile-form"><fieldset class="diagnosis-fieldset"><legend>My diagnoses <span class="small muted">(select all that apply)</span></legend><div class="diagnosis-checks"><label class="check-label"><input type="checkbox" name="conditions" value="Hashimoto\'s thyroiditis" checked>Hashimoto\'s thyroiditis</label></div></fieldset><label>Insurance company<select name="insurance" required><option value="Cigna" selected>Cigna</option></select></label><label>Location<select name="location" required><option value="slc" selected>Salt Lake City, UT · 84101</option></select></label><div class="privacy-note">${icon('bookmark')}<span>Stored only in this browser session. No account, tracking, or AI service. Avoid entering personal medical information.</span></div><button class="primary full" type="submit">${edit ? 'Save preferences' : 'See my dashboard'} ${icon('arrow')}</button></form>`);
 }
 function banner() { return `<div class="sample-banner"><span class="sample-tag">DEMO DATA</span><p>All providers are fictional. Plan matches, distances, and appointment times are examples. <button data-action="about">How this works</button></p></div>`; }
-function pageHeading(eyebrow, title, sub, action = '') { return `<div class="page-heading"><div><span class="eyebrow">${eyebrow}</span><h1 tabindex="-1">${title}</h1><p>${sub}</p></div>${action}</div>`; }
+function pageHeading(eyebrow, title, sub, action = '') { return `<div class="page-heading"><div>${eyebrow ? `<span class="eyebrow">${eyebrow}</span>` : ''}<h1 tabindex="-1">${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${action}</div>`; }
 function careGaps(syms, treats) {
   const gapItems = [];
   syms.forEach(sym => {
@@ -129,12 +132,12 @@ function dashboard() {
   const hasData = syms.length > 0 || treats.length > 0;
   const conds = Array.isArray(p.conditions) ? p.conditions : [p.condition];
 
-  const prefStrip = `<section class="preferences" aria-label="Your care preferences"><div class="pref-diagnoses"><span>My diagnoses</span><div class="diagnosis-pills">${conds.map(c => `<button class="diagnosis-pill${focusedCondition()===c?' active':''}" data-condition-switch="${escape(c)}">${escape(c)}</button>`).join('')}</div></div><div><span>Your insurance</span><strong>${escape(p.insurance)}</strong></div><div><span>Your area</span><strong>${locations[p.location].label}</strong></div><button class="text-button" data-action="profile">Edit preferences</button></section>`;
+  const prefStrip = `<section class="preferences" aria-label="Your care preferences"><div class="pref-diagnoses"><span>My diagnoses</span><div class="diagnosis-pills">${conds.map(c => `<button class="diagnosis-pill${focusedCondition()===c?' active':''}" data-condition-switch="${escape(c)}">${escape(c)}</button>`).join('')}</div></div><div><span>My insurance</span><strong>${escape(p.insurance)}</strong></div><div><span>My area</span><strong>${locations[p.location].label}</strong></div></section>`;
 
   const providersCard = `<section class="dash-card" id="dash-providers">
-    <div class="dash-card-head"><h2>My Providers</h2><button class="text-button" data-action="add-provider">${icon('plus')} Add provider</button></div>
+    <div class="dash-card-head"><h2>My Current Providers</h2><button class="text-button" data-action="add-provider">${icon('plus')} Add provider</button></div>
     <div class="dash-insurance"><span class="eyebrow">INSURANCE</span><strong>${escape(p.insurance)}</strong></div>
-    ${myProvs.length ? myProvs.map(pv => `<div class="dash-provider-item"><div class="dash-provider-info"><strong>${escape(pv.name)}</strong><span>${escape(pv.specialty)}${pv.inNetwork ? ' · <span class="in-network">In network</span>' : ''}</span></div><div class="dash-item-actions"><span class="dash-prov-tag">${pv.isCurrent ? 'Current' : 'Past'}</span><button class="icon-button" data-edit-provider="${escape(pv.id)}" aria-label="Edit ${escape(pv.name)}">${icon('edit')}</button><button class="icon-button" data-remove-provider="${escape(pv.id)}" aria-label="Remove ${escape(pv.name)}">${icon('close')}</button></div></div>`).join('') : `<div class="dash-empty">${icon('users')}<p>Add the doctors and specialists you're seeing or have seen.</p><button class="text-button" data-view="providers">Find care ${icon('arrow')}</button></div>`}
+    ${myProvs.length ? myProvs.map(pv => `<div class="dash-provider-item"><div class="dash-provider-info"><strong>${escape(pv.name)}</strong>${pv.office ? `<span class="prov-office">${escape(pv.office)}</span>` : ''}<span>${escape(pv.specialty)}${pv.inNetwork ? ' · <span class="in-network">In network</span>' : ''}</span></div><div class="dash-item-actions"><span class="dash-prov-tag">${pv.isCurrent ? 'Current' : 'Past'}</span><button class="icon-button" data-edit-provider="${escape(pv.id)}" aria-label="Edit ${escape(pv.name)}">${icon('edit')}</button><button class="icon-button" data-remove-provider="${escape(pv.id)}" aria-label="Remove ${escape(pv.name)}">${icon('close')}</button></div></div>`).join('') : `<div class="dash-empty">${icon('users')}<p>Add the doctors and specialists you're seeing or have seen.</p><button class="text-button" data-view="providers">Find care ${icon('arrow')}</button></div>`}
   </section>`;
 
   const symptomsCard = `<section class="dash-card" id="dash-symptoms">
@@ -149,10 +152,7 @@ function dashboard() {
 
   const askDoctorSection = `<section class="dash-ask-doctor" id="dash-ask">
     <div class="dash-ask-head"><span class="eyebrow">PERSONALIZED SUGGESTIONS</span><h2>Ask your doctor about</h2></div>
-    ${hasData ? `<div class="care-gap-grid">${careGaps(syms, treats).map(gap => {
-      const saved = (session.savedSuggestions || []).some(s => s.id === gap.id);
-      return `<article class="care-gap-card"><div><span class="gap-label">Care gap</span><strong>${escape(gap.title)}</strong><p>${escape(gap.detail)}</p></div><button class="text-button gap-save${saved ? ' is-saved' : ''}" data-save-suggestion="${escape(gap.id)}" aria-pressed="${saved}">${icon(saved ? 'check' : 'bookmark')} ${saved ? 'Saved' : 'Save suggestion'}</button></article>`;
-    }).join('')}</div>` : `<p class="dash-ask-empty">Add symptoms and treatments to see specific gaps to discuss.</p>`}
+    ${askDoctorState === 'loading' ? `<div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p>Ally is preparing suggestions based on your care…</p></div>` : askDoctorState === 'done' && askDoctorResults ? renderAskGroups(askDoctorResults) : askDoctorState === 'error' ? `<div class="ask-error"><p>Couldn't generate suggestions right now. <button class="text-button" data-action="run-ask-doctor">Try again</button></p></div>` : `<div class="dash-ask-trigger"><p class="dash-ask-ready">Based on your diagnosis${hasData ? ', symptoms, and treatments' : ''}, Ally can suggest questions and topics to bring to your next appointment.</p><button class="primary" data-action="run-ask-doctor">${icon('activity')} Generate suggestions</button></div>`}
   </section>`;
 
   return `${prefStrip}<div class="dash-grid">${providersCard}${symptomsCard}</div>${treatmentsCard}${askDoctorSection}`;
@@ -160,7 +160,7 @@ function dashboard() {
 
 function providerCard(p, compact = false) {
   const saved = session.saved.includes(p.id);
-  return `<article class="provider-card ${compact ? 'compact' : ''}"><div class="provider-top"><div class="avatar ${p.color}">${p.initials}</div><div class="provider-name"><h3>Dr. ${p.name}</h3><p>${p.specialty}</p></div><button class="icon-button save ${saved ? 'is-saved' : ''}" data-save="${p.id}" aria-label="${saved ? 'Unsave' : 'Save'} Dr. ${p.name}" aria-pressed="${saved}">${icon('bookmark')}</button></div><div class="provider-facts"><span class="rating">${p.rating ? `★ ${p.rating}` : 'New provider'}</span><span class="network ${networkLabel(p, session.profile) === 'Sample plan match' ? 'match' : ''}">${icon('check')} ${networkLabel(p, session.profile)}</span><span>${icon('pin')} ${distance(p, session.profile)} mi</span><span>${icon('clock')} ${p.days} days</span></div>${!compact ? `<div class="provider-review"><strong>Most helpful review</strong><p>“${escape(p.reviews[0].text)}”</p></div>` : ''}<div class="provider-bottom"><label class="compare-check"><input type="checkbox" data-compare="${p.id}" ${comparison.includes(p.id) ? 'checked' : ''}> Compare</label><button class="text-button" data-provider="${p.id}">View profile ${icon('arrow')}</button></div></article>`;
+  return `<article class="provider-card ${compact ? 'compact' : ''}"><div class="provider-top"><div class="avatar ${p.color}">${p.initials}</div><div class="provider-name"><h3>Dr. ${p.name}</h3><p>${p.specialty} <span>· Sample provider</span></p></div><button class="icon-button save ${saved ? 'is-saved' : ''}" data-save="${p.id}" aria-label="${saved ? 'Unsave' : 'Save'} Dr. ${p.name}" aria-pressed="${saved}">${icon('bookmark')}</button></div><div class="provider-facts">${p.rating ? `<span class="rating">★ ${p.rating}</span>` : ''}<span class="network ${networkLabel(p, session.profile) === 'Sample plan match' ? 'match' : ''}">${icon('check')} ${networkLabel(p, session.profile)}</span><span>${icon('pin')} ${distance(p, session.profile)} mi · sample</span><span>${icon('clock')} ${p.days} days · sample</span></div>${!compact ? `<div class="provider-review"><strong>Most helpful review</strong><p>“${escape(p.reviews?.[0]?.text || 'Clear communication and time for questions.') }”</p></div>` : ''}<div class="provider-bottom"><label class="compare-check"><input type="checkbox" data-compare="${p.id}" ${comparison.includes(p.id) ? 'checked' : ''}> Compare</label><button class="text-button" data-provider="${p.id}">View profile ${icon('arrow')}</button></div></article>`;
 }
 function filterControls() {
   const userConds = Array.isArray(session.profile?.conditions) ? session.profile.conditions : [session.profile?.condition].filter(Boolean);
@@ -169,7 +169,10 @@ function filterControls() {
 }
 function directory() {
   const saved = view === 'saved';
-  return `${pageHeading(saved ? 'YOUR SHORTLIST' : 'FIND YOUR NEXT STEP', saved ? 'Care worth coming back to.' : 'Find care, with a little clarity.', saved ? 'Your saved sample providers. Explore the details when you’re ready.' : `Care options for ${escape(focusedCondition())} in ${locations[session.profile.location].label}.`, `<button class="secondary" data-action="profile">Edit preferences</button>`)}${saved ? '<p class="small muted">Saved providers follow your diagnosis preference. Change it back to see providers saved for another diagnosis.</p>' : ''}${filterControls()}<div id="provider-results">${providerResults()}</div>`;
+  if (!session.profile) {
+    return `${pageHeading('', 'Find Care', 'Set your diagnosis, insurance, and location to find care options near you.', '')}<div class="no-profile-prompt">${icon('search')}<p>Ally needs a few details to find care options for you.</p><button class="primary" data-action="profile">Set my preferences ${icon('arrow')}</button></div>`;
+  }
+  return `${pageHeading('', saved ? 'Care worth coming back to.' : 'Find Care', saved ? '' : `Care options for ${escape(focusedCondition())} in ${locations[session.profile.location].label}.`, `<button class="secondary" data-action="profile">Edit preferences</button>`)}${saved ? '<p class="small muted">Saved providers follow your diagnosis preference. Change it back to see providers saved for another diagnosis.</p>' : ''}${filterControls()}<div id="provider-results">${providerResults()}</div>`;
 }
 function savedSuggestionsPage() {
   const saved = session.savedSuggestions || [];
@@ -192,15 +195,22 @@ function providerResults() {
     if (filters.diagnosis !== 'all') list = list.filter(p => `${p.specialty || ''}`.toLowerCase().includes(filters.diagnosis.toLowerCase().split(' ')[0]) || p.specialties?.includes?.(filters.diagnosis));
     return `<div class="results-toolbar"><p role="status"><strong>${list.length}</strong> provider${list.length === 1 ? '' : 's'} found <span>· ${escape(locations[session.profile.location]?.label || session.profile.location)}</span></p></div>${list.length ? `<div class="provider-grid">${list.map(p => agentProviderCard(p)).join('')}</div>` : `<div class="empty">${icon('search')}<h2>No providers found.</h2><p>Try adjusting your preferences.</p></div>`}<p class="small muted" style="margin-top:1.5rem;text-align:center">Results from Ally’s AI · Always call providers to verify insurance, availability, and details before booking.</p>`;
   }
-  const list = findProviders({ ...session.profile, condition: focusedCondition() }, filters, view === 'saved' ? session.saved : null);
-  return `<div class="results-toolbar"><p role="status"><strong>${list.length}</strong> sample provider${list.length === 1 ? '' : 's'} <span>· ${locations[session.profile.location].label}</span></p><label>Sort by <select data-filter="sort">${[['relevance', 'Plan match first'], ['distance', 'Closest first'], ['availability', 'Soonest sample opening']].map(([v, t]) => `<option value="${v}" ${filters.sort === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>${list.length ? `<div class="provider-grid">${list.map(p => providerCard(p)).join('')}</div>` : `<div class="empty">${icon(view === 'saved' ? 'bookmark' : 'search')}<h2>${view === 'saved' && !session.saved.length ? 'Your shortlist starts here.' : 'No sample options fit these filters.'}</h2><p>${view === 'saved' && !session.saved.length ? 'Save a provider from Find care to keep them close.' : 'Try a broader search or reset your filters. This demo has a small fictional directory.'}</p><button class="secondary" data-action="${view === 'saved' && !session.saved.length ? 'find' : 'reset-filters'}">${view === 'saved' && !session.saved.length ? 'Explore sample providers' : 'Reset filters'}</button></div>`}`;
+  if (!session.profile) return '';
+  if (view === 'saved') {
+    const list = findProviders({ ...session.profile, condition: focusedCondition() }, filters, session.saved);
+    return `<div class="results-toolbar"><p role="status"><strong>${list.length}</strong> saved provider${list.length === 1 ? '' : 's'}</p></div>${list.length ? `<div class="provider-grid">${list.map(p => providerCard(p)).join('')}</div>` : `<div class="empty">${icon('bookmark')}<h2>Your shortlist starts here.</h2><p>Save a provider from Find care to keep them close.</p><button class="secondary" data-action="find">Explore providers</button></div>`}`;
+  }
+  if (aiS.error) {
+    return `<div class="find-care-trigger"><p class="find-care-ready">Something went wrong finding providers. <button class="text-button" data-action="run-find-care">Try again</button></p></div>`;
+  }
+  return `<div class="find-care-trigger">${icon('search')}<p class="find-care-ready">Ally will search for providers in your area who match your diagnosis and insurance plan.</p><button class="primary" data-action="run-find-care">${icon('search')} Find care options</button></div>`;
 }
 function resourceCard(r) { return `<a class="resource-card" href="${r.url}" target="_blank" rel="noopener noreferrer"><span class="resource-icon">${icon('book')}</span><div><span class="eyebrow">${r.source}</span><h3>${r.title}</h3><p>${r.text}</p><small>Read at the source · opens a new tab</small></div>${icon('external')}</a>`; }
 function resourcePage() {
-  return `${pageHeading('LEARN & PREPARE', 'Understanding, at your own pace.', 'A few reliable starting points, plus space to prepare for your next conversation.')}<div class="resource-notice">${icon('book')}<p>Educational information from NIH. These links can support a conversation with your care team; they do not replace medical advice.</p></div><div class="resource-tools"><div class="search-field">${icon('search')}<input id="resource-search" type="search" aria-label="Search educational resources" placeholder="Search resources" value="${escape(resourceQuery)}"></div><label>Show<select id="resource-topic"><option value="all" ${resourceTopic === 'all' ? 'selected' : ''}>All topics</option><option value="mine" ${resourceTopic === 'mine' ? 'selected' : ''}>My diagnosis & the basics</option></select></label></div><div class="resource-grid" id="resource-results">${resourceResults()}</div><section class="prepare-card"><span class="eyebrow">A CONVERSATION STARTER</span><h2>Questions you can bring to a first visit</h2><ul><li>What should I bring to my first appointment?</li><li>Do I need a referral or prior authorization?</li><li>Is this exact clinician and location in my plan’s network?</li><li>What costs should I confirm with my insurer?</li><li>Who can I contact with questions after my visit?</li></ul></section>`;
+  return `${pageHeading('', 'Understanding, at your own pace.', '')}<div class="resource-notice">${icon('book')}<p>Educational information from NIH. These links can support a conversation with your care team; they do not replace medical advice.</p></div><div class="resource-tools"><div class="search-field">${icon('search')}<input id="resource-search" type="search" aria-label="Search educational resources" placeholder="Search resources" value="${escape(resourceQuery)}"></div><label>Show<select id="resource-topic"><option value="all" ${resourceTopic === 'all' ? 'selected' : ''}>All topics</option><option value="mine" ${resourceTopic === 'mine' ? 'selected' : ''}>My diagnosis & the basics</option></select></label></div><div class="resource-grid" id="resource-results">${resourceResults()}</div><section class="prepare-card"><span class="eyebrow">A CONVERSATION STARTER</span><h2>Questions you can bring to a first visit</h2><ul><li>What should I bring to my first appointment?</li><li>Do I need a referral or prior authorization?</li><li>Is this exact clinician and location in my plan’s network?</li><li>What costs should I confirm with my insurer?</li><li>Who can I contact with questions after my visit?</li></ul></section>`;
 }
 function resourceResults() {
-  const list = resources.filter(r => resourceTopic === 'all' || !r.condition || r.condition === session.profile.condition).filter(r => `${r.title} ${r.text} ${r.source}`.toLowerCase().includes(resourceQuery.toLowerCase()));
+  const list = resources.filter(r => resourceTopic === 'all' || !r.condition || r.condition === focusedCondition()).filter(r => `${r.title} ${r.text} ${r.source}`.toLowerCase().includes(resourceQuery.toLowerCase()));
   return list.length ? list.map(resourceCard).join('') : '<p class="empty">No resources match. Try another search or choose All topics.</p>';
 }
 function compareBar() { return `<div class="compare-bar" aria-label="Provider comparison"><strong>${comparison.length} of 3 selected</strong><span>See your options side by side.</span><button class="primary" data-action="compare" ${comparison.length < 2 ? 'disabled' : ''}>Compare providers ${icon('arrow')}</button><button class="text-button" data-action="clear-compare">Clear</button></div>`; }
@@ -225,6 +235,42 @@ function showWalkthrough() {
   showDialog(`<span class="eyebrow">GUIDED DEMO</span><h2>A quick walk through Ally.</h2><ol class="walkthrough-list"><li><strong>Set up your care</strong><p>Choose diagnoses, insurance, and a sample area.</p><button class="text-button" data-action="walkthrough-start" data-step="onboard">Start setup ${icon('arrow')}</button></li><li><strong>Find care</strong><p>Search by name or specialty, then filter by distance, rating, or clinic size.</p></li><li><strong>Compare and save</strong><p>See star ratings, helpful reviews, and save providers.</p></li><li><strong>Prepare questions</strong><p>Turn symptom and treatment gaps into saved questions.</p></li><li><strong>Explore resources</strong><p>Open condition-specific educational information.</p></li></ol>`);
 }
 
+// --- Agent 3 — Ask Your Doctor About ---
+function renderAskGroups(results) {
+  const suggestions = results.suggestions || [];
+  const summary = results.summary || '';
+  const order = ['Symptoms', 'Treatments', 'Monitoring', 'Next Steps'];
+  const grouped = {};
+  suggestions.forEach(s => {
+    const cat = s.category || 'Other';
+    if (!grouped[cat]) grouped[cat] = [];
+    grouped[cat].push(s);
+  });
+  const cats = order.filter(c => grouped[c]).concat(Object.keys(grouped).filter(c => !order.includes(c)));
+  const groups = cats.map(cat => {
+    const items = grouped[cat].map((s, i) => {
+      const id = `ask-${cat}-${i}`;
+      const saved = (session.savedSuggestions || []).some(item => item.id === id);
+      return `<div class="ask-item"><p class="ask-question">${escape(s.question)}</p>${s.context ? `<p class="ask-context">${escape(s.context)}</p>` : ''}<button class="text-button ask-save" data-save-ask-suggestion="${escape(id)}" data-save-question="${escape(s.question)}" data-save-context="${escape(s.context || '')}" data-save-category="${escape(cat)}" aria-pressed="${saved}">${icon(saved ? 'check' : 'bookmark')} ${saved ? 'Saved' : 'Save suggestion'}</button></div>`;
+    }).join('');
+    return `<div class="ask-group"><h4 class="ask-group-header">${escape(cat)}</h4>${items}</div>`;
+  }).join('');
+  return `<div class="ask-results">${summary ? `<p class="ask-summary">${escape(summary)}</p>` : ''}<div class="ask-list">${groups}</div><button class="text-button refresh-btn" data-action="run-ask-doctor">${icon('activity')} Refresh suggestions</button></div>`;
+}
+
+async function runAskDoctor() {
+  try {
+    const result = await askDoctor({ symptoms: session.symptoms || [], treatments: session.treatments || [], profile: session.profile });
+    askDoctorResults = result;
+    askDoctorState = 'done';
+  } catch (err) {
+    console.error('Agent 3:', err);
+    askDoctorError = err.message;
+    askDoctorState = 'error';
+  }
+  render();
+}
+
 // --- Phase 2 dashboard dialog functions ---
 function showAddProviderDialog(editId = null) {
   const existing = editId ? (session.myProviders || []).find(p => p.id === editId) : null;
@@ -233,7 +279,8 @@ function showAddProviderDialog(editId = null) {
     <h2>${existing ? 'Update provider' : 'Who\'s on your care team?'}</h2>
     <div class="quick-chips">${chips.map(c => `<button class="chip" type="button" data-chip-target="provider-specialty" data-chip-value="${escape(c)}">${escape(c)}</button>`).join('')}</div>
     <form id="add-provider-form" data-edit-id="${editId || ''}">
-      <label class="form-label">Provider name<input type="text" name="name" required placeholder="Dr. Name or Clinic" value="${existing ? escape(existing.name) : ''}" autocomplete="off"></label>
+      <label class="form-label">Provider name<input type="text" name="name" required placeholder="e.g. Dr. Linda Rawson, MD" value="${existing ? escape(existing.name) : ''}" autocomplete="off"></label>
+      <label class="form-label">Office or clinic name<input type="text" name="office" placeholder="e.g. Holladay Family Medicine" value="${existing ? escape(existing.office || '') : ''}" autocomplete="off"></label>
       <label class="form-label">Specialty<input type="text" name="specialty" id="provider-specialty" placeholder="e.g. Endocrinologist" value="${existing ? escape(existing.specialty) : ''}" autocomplete="off"></label>
       <fieldset class="radio-group"><legend>Status</legend>
         <label class="radio-label"><input type="radio" name="isCurrent" value="true" ${!existing || existing.isCurrent ? 'checked' : ''}> Current provider</label>
@@ -254,7 +301,7 @@ function showAddSymptomDialog(editId = null) {
       <label class="form-label">Symptom<input type="text" name="name" id="symptom-name" required placeholder="Describe the symptom" value="${existing ? escape(existing.name) : ''}" autocomplete="off"></label>
       <fieldset class="severity-fieldset"><legend>How significant is this?</legend>
         <div class="severity-options">
-          ${[{v:1,label:'Mild'},{v:2,label:'Moderate'},{v:3,label:'Significant'}].map(opt => `<label class="sev-opt${(!existing && opt.v===1)||(existing && existing.severity===opt.v)?' checked':''}"><input type="radio" name="severity" value="${opt.v}" ${(!existing && opt.v===1)||(existing && existing.severity===opt.v)?'checked':''}><span class="sev-dots">${[1,2,3].map(n=>`<span class="severity-dot${n<=opt.v?' filled':''}"></span>`).join('')}</span><span>${opt.label}</span></label>`).join('')}
+          ${[{v:1,label:'Mild'},{v:2,label:'Moderate'},{v:3,label:'Significant'}].map(opt => `<label class="sev-opt"><input type="radio" name="severity" value="${opt.v}" ${(!existing && opt.v===1)||(existing && existing.severity===opt.v)?'checked':''}><span class="sev-dots">${[1,2,3].map(n=>`<span class="severity-dot${n<=opt.v?' filled':''}"></span>`).join('')}</span><span>${opt.label}</span></label>`).join('')}
         </div>
       </fieldset>
       ${editId ? `<button class="text-button remove-link" type="button" data-remove-symptom="${editId}">Remove symptom</button>` : ''}
@@ -280,11 +327,34 @@ function showAddTreatmentDialog(editId = null) {
       <button class="primary full" type="submit">${existing ? 'Save changes' : 'Add treatment'}</button>
     </form>`);
 }
-function showFindAidDialog(treatmentName) {
+async function showFindAidDialog(treatmentName) {
   showDialog(`<span class="eyebrow">COVERAGE OPTIONS</span>
     <h2>Financial aid for ${escape(treatmentName || 'this treatment')}</h2>
-    <div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p>Ally is searching for coverage options and financial assistance programs…</p></div>
-    <p class="small muted" style="margin-top:16px">This feature is coming soon. Ally will help you find manufacturer discounts, patient assistance programs, and coverage options for your treatments.</p>`);
+    <div class="aid-content"><div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p>Ally is searching for coverage options and financial assistance programs…</p></div></div>`);
+  try {
+    const result = await fetchCoverage({ treatmentName, profile: session.profile });
+    if (!dialog.open) return;
+    const content = dialog.querySelector('.aid-content');
+    if (!content) return;
+    content.innerHTML = `
+      <p class="aid-summary">${escape(result.summary || '')}</p>
+      <div class="aid-options">${(result.options || []).map(o => `
+        <div class="aid-option">
+          <div class="aid-option-head">
+            <strong>${escape(o.name)}</strong>
+            <span class="aid-type">${escape(o.type)}</span>
+          </div>
+          <p class="aid-desc">${escape(o.description)}</p>
+          ${o.eligibility ? `<p class="aid-elig"><strong>Eligibility:</strong> ${escape(o.eligibility)}</p>` : ''}
+          ${o.note ? `<p class="aid-note">${escape(o.note)}</p>` : ''}
+          ${o.url ? `<a class="text-button" href="${escape(o.url)}" target="_blank" rel="noopener">Visit site ${icon('external')}</a>` : ''}
+        </div>`).join('')}
+      </div>`;
+  } catch (err) {
+    if (!dialog.open) return;
+    const content = dialog.querySelector('.aid-content');
+    if (content) content.innerHTML = `<p class="error-state">Could not load coverage options. Please try again later.</p>`;
+  }
 }
 
 // --- Agent 1 provider rendering ---
@@ -381,6 +451,23 @@ document.addEventListener('click', event => {
     if (!session.savedSuggestions.some(s => s.id === id)) session.savedSuggestions.push(gap);
     persist(); render(); toast('Suggestion saved.');
   }
+  if (target.dataset.saveAskSuggestion) {
+    const id = target.dataset.saveAskSuggestion;
+    session.savedSuggestions = session.savedSuggestions || [];
+    if (!session.savedSuggestions.some(s => s.id === id)) {
+      session.savedSuggestions.push({
+        id,
+        title: target.dataset.saveCategory,
+        detail: target.dataset.saveContext || 'Question for your next appointment',
+        question: target.dataset.saveQuestion,
+        diagnosis: focusedCondition(),
+      });
+      persist(); render(); toast('Suggestion saved.');
+    } else {
+      session.savedSuggestions = session.savedSuggestions.filter(s => s.id !== id);
+      persist(); render(); toast('Suggestion removed.');
+    }
+  }
   if (target.dataset.unsaveSuggestion) {
     session.savedSuggestions = (session.savedSuggestions || []).filter(s => s.id !== target.dataset.unsaveSuggestion);
     persist(); render(); toast('Suggestion removed.');
@@ -433,7 +520,9 @@ document.addEventListener('click', event => {
     case 'reset-filters': filters = initialFilters(); render(); break;
     case 'compare': showComparison(); break;
     case 'clear-compare': comparison = []; render(); break;
-    case 'clear-session': session = { profile: null, saved: [], savedSuggestions: [], appointments: [], tasks: [], myProviders: [], symptoms: [], treatments: [] }; comparison = []; persist(); dialog.close(); navigate('welcome'); break;
+    case 'clear-session': session = { profile: null, saved: [], savedSuggestions: [], appointments: [], tasks: [], myProviders: [], symptoms: [], treatments: [] }; comparison = []; askDoctorState = 'idle'; askDoctorResults = null; askDoctorError = null; persist(); dialog.close(); navigate('welcome'); break;
+    case 'run-find-care': fetchAIForCondition(focusedCondition()); break;
+    case 'run-ask-doctor': askDoctorState = 'loading'; askDoctorResults = null; askDoctorError = null; render(); runAskDoctor(); break;
     case 'add-provider': showAddProviderDialog(); break;
     case 'add-symptom': showAddSymptomDialog(); break;
     case 'add-treatment': showAddTreatmentDialog(); break;
@@ -466,7 +555,7 @@ document.addEventListener('submit', event => {
   if (event.target.id === 'add-provider-form') {
     event.preventDefault();
     const fd = Object.fromEntries(new FormData(event.target));
-    const item = { id: event.target.dataset.editId || Date.now().toString(), name: fd.name.trim(), specialty: (fd.specialty || '').trim(), isCurrent: fd.isCurrent === 'true', inNetwork: 'inNetwork' in fd };
+    const item = { id: event.target.dataset.editId || Date.now().toString(), name: fd.name.trim(), office: (fd.office || '').trim(), specialty: (fd.specialty || '').trim(), isCurrent: fd.isCurrent === 'true', inNetwork: 'inNetwork' in fd };
     if (event.target.dataset.editId) { session.myProviders = session.myProviders.map(p => p.id === item.id ? item : p); } else { session.myProviders = [...session.myProviders, item]; }
     persist(); dialog.close(); navigate('dashboard');
   }
@@ -487,7 +576,3 @@ document.addEventListener('submit', event => {
 });
 dialog.addEventListener('click', e => { if (e.target === dialog && (e.clientX < dialog.getBoundingClientRect().left || e.clientX > dialog.getBoundingClientRect().right || e.clientY < dialog.getBoundingClientRect().top || e.clientY > dialog.getBoundingClientRect().bottom)) dialog.close(); });
 render();
-if (session.profile) {
-  const initConds = Array.isArray(session.profile.conditions) ? session.profile.conditions : [session.profile.condition].filter(Boolean);
-  initConds.forEach(c => fetchAIForCondition(c));
-}
