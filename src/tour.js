@@ -41,16 +41,32 @@ export class Tour {
     this._tooltip.querySelector('.tour-btn-skip').onclick = onDismiss;
   }
   _positionTooltip() {
-    const TW = 340, PAD = 20, vw = window.innerWidth, vh = window.innerHeight;
+    const TW = 340, TH = 300, PAD = 20, vw = window.innerWidth, vh = window.innerHeight;
     if (this._lens.classList.contains('tour-lens-hidden')) {
       Object.assign(this._tooltip.style, { left: `${Math.max(PAD, (vw - TW) / 2)}px`, top: `${Math.round(vh * 0.33)}px` });
       return;
     }
-    const ll = parseFloat(this._lens.style.left) || 0, lt = parseFloat(this._lens.style.top) || 0, lw = parseFloat(this._lens.style.width) || 0, lh = parseFloat(this._lens.style.height) || 0;
+    const ll = parseFloat(this._lens.style.left) || 0, lt = parseFloat(this._lens.style.top) || 0,
+          lw = parseFloat(this._lens.style.width) || 0, lh = parseFloat(this._lens.style.height) || 0;
+    // Try right
     let left = ll + lw + PAD, top = lt;
-    if (left + TW > vw - PAD) left = ll - TW - PAD;
-    if (left < PAD) { left = Math.max(PAD, Math.min(ll, vw - TW - PAD)); top = lt + lh + PAD; }
-    top = Math.max(PAD, Math.min(top, vh - 280));
-    Object.assign(this._tooltip.style, { left: `${left}px`, top: `${top}px` });
+    if (left + TW <= vw - PAD) {
+      Object.assign(this._tooltip.style, { left: `${left}px`, top: `${Math.max(PAD, Math.min(top, vh - TH))}px` }); return;
+    }
+    // Try left
+    left = ll - TW - PAD;
+    if (left >= PAD) {
+      Object.assign(this._tooltip.style, { left: `${left}px`, top: `${Math.max(PAD, Math.min(lt, vh - TH))}px` }); return;
+    }
+    // Try above
+    top = lt - TH - PAD;
+    if (top >= PAD) {
+      left = Math.max(PAD, Math.min(ll, vw - TW - PAD));
+      Object.assign(this._tooltip.style, { left: `${left}px`, top: `${top}px` }); return;
+    }
+    // Fall below
+    top = lt + lh + PAD;
+    left = Math.max(PAD, Math.min(ll, vw - TW - PAD));
+    Object.assign(this._tooltip.style, { left: `${left}px`, top: `${Math.max(PAD, Math.min(top, vh - TH))}px` });
   }
 }

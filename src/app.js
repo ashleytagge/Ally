@@ -592,36 +592,41 @@ function tourFakeProviderHTML() {
 }
 
 const TOUR_STEPS = [
+  // 1 — Welcome
   {
     view: 'dashboard',
     selector: null,
     title: 'Welcome to Ally',
-    body: 'Ally helps women with autoimmune diagnoses find the right care, ask the right questions, and understand their condition. Here is how it works.',
+    body: 'Ally helps women with autoimmune diagnoses find the right care, ask the right questions, and understand their condition. Here is a quick look at how it works.',
   },
+  // 2 — Edit preferences
   {
     view: 'dashboard',
     selector: '.topbar-edit-prefs',
     title: 'Set up your care profile',
-    body: 'Start by telling Ally your diagnosis, insurance plan, and location. Every provider search, suggested question, and resource you see will be filtered around those details.',
+    body: 'Start by telling Ally your diagnosis, insurance plan, and location. Every result, suggestion, and resource will be tailored to those details.',
   },
+  // 3 — Dashboard overview
   {
     view: 'dashboard',
     selector: '.dash-grid',
     title: 'Your dashboard',
-    body: 'Your dashboard pulls together what matters most. This is your starting point for every appointment, search, and decision.',
+    body: 'Your dashboard brings together what matters most: your providers, symptoms, and treatments. This is your home base in Ally.',
   },
+  // 4 — Ask doctor section
   {
     view: 'dashboard',
     selector: '#dash-ask',
     title: 'Generate appointment questions',
-    body: 'Ally uses your diagnosis to generate a specific list of questions to bring to your next appointment. Tap generate, review the list, and save what applies to you.',
+    body: 'Ally uses your diagnosis, symptoms, and treatments to build a list of questions for your next appointment. Hit generate and save the ones that apply.',
     before() { askDoctorState = 'idle'; askDoctorResults = null; render(); },
   },
+  // 5 — Save a suggestion
   {
     view: 'dashboard',
     selector: '.ask-item',
     title: 'Save a suggestion',
-    body: 'Save any question that fits your situation. Your saved questions collect in one tab so you can pull them up right before you walk into the office.',
+    body: 'Save any question that fits. Your saved questions collect in one tab so you can pull them up right before you walk in.',
     before() {
       askDoctorState = 'done';
       askDoctorResults = {
@@ -636,30 +641,51 @@ const TOUR_STEPS = [
       render();
     },
   },
+  // 6 — Find care nav (highlight the sidebar link)
+  {
+    view: 'dashboard',
+    selector: '[data-view="providers"]',
+    title: 'Find care',
+    body: 'Tap Find care in the sidebar to search for specialists near you. Ally filters by your diagnosis, insurance, and location.',
+  },
+  // 7 — Find care trigger (providers view)
   {
     view: 'providers',
     selector: '.find-care-trigger',
-    title: 'Find care',
-    body: 'Search for specialists who take your insurance and filter by distance, rating, and availability. The results are based on your location and plan.',
+    title: 'Search for providers',
+    body: 'From here Ally searches for specialists who take your insurance and are near you. Hit the button to run a search.',
   },
+  // 8 — Provider card (inject below the search bar inside #provider-results)
   {
     view: 'providers',
     selector: '#tour-fake-provider',
     title: 'Provider cards',
-    body: 'Each provider card shows their rating, patient reviews, distance from your area, availability, and network status. Save the ones worth following up on.',
+    body: 'Each card shows a rating, network status, distance, and availability. Save the ones worth following up on.',
     before() {
-      if (!document.querySelector('#tour-fake-provider-wrap')) {
+      const resultsContainer = document.querySelector('#provider-results');
+      if (resultsContainer) {
+        resultsContainer.innerHTML = tourFakeProviderHTML();
+      } else {
         const main = document.querySelector('#main');
-        if (main) main.insertAdjacentHTML('afterbegin', tourFakeProviderHTML());
+        if (main) main.insertAdjacentHTML('beforeend', tourFakeProviderHTML());
       }
     },
   },
+  // 9 — Learn & prepare nav (highlight the sidebar link)
+  {
+    view: 'providers',
+    selector: '[data-view="resources"]',
+    title: 'Learn and prepare',
+    body: 'Tap Learn & prepare in the sidebar to find educational resources matched to your diagnosis.',
+  },
+  // 10 — Resource grid
   {
     view: 'resources',
     selector: '.resource-grid',
-    title: 'Learn and prepare',
-    body: 'The Learn and Prepare tab surfaces educational resources matched to your diagnosis. Read at your own pace and come back to them anytime.',
+    title: 'Resources for your diagnosis',
+    body: 'Ally surfaces educational resources from NIH matched to your condition. Read at your own pace and come back to them anytime.',
   },
+  // 11 — Outro
   {
     selector: null,
     title: 'You are all set',
@@ -709,6 +735,8 @@ function tourEnd() {
   }
   askDoctorState = _tourSavedAskState || 'idle';
   askDoctorResults = _tourSavedAskResults || null;
+  // Clear any AI cache entries populated during the tour
+  for (const k in aiCache) delete aiCache[k];
   navigate('dashboard');
 }
 
