@@ -386,7 +386,7 @@ function showAddSymptomDialog(editId = null) {
         dataField.value = JSON.stringify([...staged.entries()].map(([name, sev]) => ({ name, severity: sev })));
         stagedList.innerHTML = [...staged.keys()].map(name => `<div class="symptom-staged-item"><span>${escape(name)}</span><div class="severity-dots">${[1,2,3].map(n=>`<span class="severity-dot${staged.get(name)>=n?' filled':''}"></span>`).join('')}</div><button class="icon-button" type="button" data-unstage="${escape(name)}" aria-label="Remove ${escape(name)}">${icon('close')}</button></div>`).join('');
         submitBtn.disabled = staged.size === 0;
-        submitBtn.textContent = staged.size > 1 ? \`Add \${staged.size} symptoms\` : staged.size === 1 ? 'Add symptom' : 'Add symptoms';
+        submitBtn.textContent = staged.size > 1 ? `Add ${staged.size} symptoms` : staged.size === 1 ? 'Add symptom' : 'Add symptoms';
         severitySection.style.display = staged.size > 0 ? '' : 'none';
         // sync staged severities to current radio
         const sev = getSeverity();
@@ -403,8 +403,8 @@ function showAddSymptomDialog(editId = null) {
         });
       }
       function toggleChip(name) {
-        if (staged.has(name)) { staged.delete(name); document.querySelector(\`.symptom-toggle-chip[data-sym-name="\${CSS.escape(name)}"]\`)?.classList.remove('active'); }
-        else { staged.set(name, getSeverity()); document.querySelector(\`.symptom-toggle-chip[data-sym-name="\${CSS.escape(name)}"]\`)?.classList.add('active'); }
+        if (staged.has(name)) { staged.delete(name); document.querySelector(`.symptom-toggle-chip[data-sym-name="${CSS.escape(name)}"]`)?.classList.remove('active'); }
+        else { staged.set(name, getSeverity()); document.querySelector(`.symptom-toggle-chip[data-sym-name="${CSS.escape(name)}"]`)?.classList.add('active'); }
         refresh();
       }
       document.querySelectorAll('.symptom-toggle-chip').forEach(btn => btn.addEventListener('click', () => toggleChip(btn.dataset.symName)));
@@ -414,7 +414,7 @@ function showAddSymptomDialog(editId = null) {
         if (val && !staged.has(val)) { staged.set(val, getSeverity()); inp.value = ''; refresh(); }
       });
       document.getElementById('symptom-custom-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('symptom-add-custom').click(); } });
-      document.getElementById('symptom-staged-list').addEventListener('click', e => { const btn = e.target.closest('[data-unstage]'); if (btn) { staged.delete(btn.dataset.unstage); document.querySelector(\`.symptom-toggle-chip[data-sym-name="\${CSS.escape(btn.dataset.unstage)}"]\`)?.classList.remove('active'); refresh(); } });
+      document.getElementById('symptom-staged-list').addEventListener('click', e => { const btn = e.target.closest('[data-unstage]'); if (btn) { staged.delete(btn.dataset.unstage); document.querySelector(`.symptom-toggle-chip[data-sym-name="${CSS.escape(btn.dataset.unstage)}"]`)?.classList.remove('active'); refresh(); } });
       document.querySelectorAll('input[name="severity"]').forEach(r => r.addEventListener('change', refresh_dots));
     });
   }
