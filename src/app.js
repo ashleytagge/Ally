@@ -163,7 +163,7 @@ function dashboard() {
     ${askDoctorState === 'loading' ? `<div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p>Ally is preparing suggestions based on your care…</p></div>` : askDoctorState === 'done' && askDoctorResults ? renderAskGroups(askDoctorResults) : askDoctorState === 'error' ? `<div class="ask-error"><p>Couldn't generate suggestions right now. <button class="text-button" data-action="run-ask-doctor">Try again</button></p></div>` : `<div class="dash-ask-trigger"><p class="dash-ask-ready">Based on your diagnosis${hasData ? ', symptoms, and treatments' : ''}, Ally can suggest questions and topics to bring to your next appointment.</p><button class="primary" data-action="run-ask-doctor">${icon('activity')} Generate suggestions</button></div>`}
   </section>`;
 
-  return `${prefStrip}<div class="dash-grid">${providersCard}${symptomsCard}</div>${treatmentsCard}${askDoctorSection}`;
+  return `${prefStrip}<div class="dash-cards"><div class="dash-grid">${providersCard}${symptomsCard}</div>${treatmentsCard}</div>${askDoctorSection}`;
 }
 
 function providerCard(p, compact = false) {
@@ -609,7 +609,7 @@ const TOUR_STEPS = [
   // 3 — Dashboard overview
   {
     view: 'dashboard',
-    selector: '.dash-grid',
+    selector: '.dash-cards',
     title: 'Your dashboard',
     body: 'Your dashboard brings together what matters most: your providers, symptoms, and treatments. This is your home base in Ally.',
   },
