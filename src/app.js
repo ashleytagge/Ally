@@ -681,7 +681,7 @@ const TOUR_STEPS = [
   // 10 — Resource grid
   {
     view: 'resources',
-    selector: '.resource-grid',
+    selector: '.resource-tools',
     title: 'Resources for your diagnosis',
     body: 'Ally surfaces educational resources from NIH matched to your condition. Read at your own pace and come back to them anytime.',
   },
@@ -737,7 +737,15 @@ function tourEnd() {
   askDoctorResults = _tourSavedAskResults || null;
   // Clear any AI cache entries populated during the tour
   for (const k in aiCache) delete aiCache[k];
-  navigate('dashboard');
+  // Mirror the home-page "Get started" (data-action="onboard") behavior:
+  // if the user already has a profile go straight to their dashboard,
+  // otherwise land back on welcome and open the profile-setup dialog.
+  if (session.profile) {
+    navigate('dashboard');
+  } else {
+    navigate('welcome');
+    profileForm();
+  }
 }
 
 async function tourGoStep(n) {

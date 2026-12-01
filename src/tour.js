@@ -26,7 +26,7 @@ export class Tour {
     if (!selector) { this._lens.className = 'tour-lens tour-lens-hidden'; return null; }
     const el = document.querySelector(selector);
     if (!el) { this._lens.className = 'tour-lens tour-lens-hidden'; return null; }
-    el.scrollIntoView({ behavior: 'instant', block: 'nearest' });
+    el.scrollIntoView({ behavior: 'instant', block: 'center' });
     const r = el.getBoundingClientRect();
     const pad = 10;
     this._lens.className = 'tour-lens';
