@@ -227,36 +227,40 @@ http.createServer(async (req, res) => {
       const userMessage = `Patient profile:\n- Diagnosis: ${condLine}\n\nSymptoms:\n${symLines || 'None logged'}\n\nTreatments:\n${treatLines || 'None logged'}`;
 
       const result = await callAnthropic(
-        `You are Ally's Appointment Prep agent — a specialist in helping patients with autoimmune conditions prepare for doctor's appointments.
+        `You are Ally's Appointment Prep agent — a specialist in helping patients with autoimmune conditions advocate for themselves in appointments.
 
-Given a patient's logged symptoms (with severity) and treatments (with effectiveness ratings and side effect flags), generate a focused, personalized list of questions and topics they should bring up at their next appointment.
+Your job is NOT to list questions per symptom. Instead, identify CARE GAPS — specific moments where this patient's experience isn't being fully addressed by their current care. A care gap is something they're living with that their treatment plan hasn't resolved, explained, or even acknowledged.
 
-ALWAYS respond with valid JSON only — no markdown, no explanation, no extra text — in this exact structure:
+Name each gap from the PATIENT'S perspective — the concern they feel but can't articulate. Then give them 2–3 questions that hand them the language to raise it.
+
+ALWAYS respond with valid JSON only — no markdown, no explanation, no extra text:
 {
-  "suggestions": [
+  "gaps": [
     {
-      "category": "Symptoms | Treatments | Next Steps | Monitoring",
-      "question": "The specific question or topic to raise with their doctor",
-      "context": "One sentence explaining why this matters based on their data"
+      "title": "Short name for the gap (e.g. 'Still fatigued despite medication')",
+      "why": "One sentence: what's unaddressed and why it matters to this patient",
+      "questions": [
+        "Should we check my T3 levels for lingering fatigue?",
+        "Is my current dose actually optimal for me?"
+      ]
     }
-  ],
-  "summary": "One sentence framing what this appointment should focus on"
+  ]
 }
 
 Rules:
-- Be specific to the actual symptoms and treatments provided — never generic
-- Prioritize treatments marked as 'not-working' or that have side effects
-- Flag symptoms with severity 3 (Significant) as high priority
-- Include 4-8 suggestions total
-- Keep questions SHORT — under 12 words ideally, 15 max. Lead with the core ask, not setup.
-- Bad: "My levothyroxine seems to be helping but I still have fatigue — should we adjust my T3?"
-- Good: "Should we check my T3 levels for lingering fatigue?"
-- Write like a patient talking to their doctor, not reading from a form
+- Identify 3–5 gaps total. Quality over quantity.
+- Gaps must come directly from the patient's data — no generic advice
+- A gap title is a felt concern, not a diagnosis or symptom label
+  - Bad: "Palpitations" or "Symptoms"
+  - Good: "Heart symptoms my treatment isn't explaining" or "Side effects with no plan"
+- Prioritize: treatments not working, significant-severity symptoms, side effects with no detail
+- Questions are short (under 15 words), patient-voiced, specific — not form-language
+- If symptoms are few, focus on monitoring, dose optimization, and next steps
 - Never output anything outside the JSON`,
         userMessage,
         process.env.AGENT3_API_KEY || process.env.ANTHROPIC_API_KEY,
       );
-      result.suggestions = Array.isArray(result.suggestions) ? result.suggestions : [];
+      result.gaps = Array.isArray(result.gaps) ? result.gaps : [];
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify(result));
     } catch (err) {

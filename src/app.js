@@ -253,53 +253,26 @@ function showWalkthrough() {
 
 // --- Agent 3 — Ask Your Doctor About ---
 function renderAskGroups(results) {
-  const suggestions = results.suggestions || [];
-  const summary = results.summary || '';
-  const syms = session.symptoms || [];
-  const treats = session.treatments || [];
+  const gaps = results.gaps || [];
 
-  function askItemHTML(s, idPrefix, idx) {
-    const id = `${idPrefix}-${idx}`;
+  function questionHTML(q, gapIdx, qIdx) {
+    const id = `gap-${gapIdx}-q-${qIdx}`;
     const saved = (session.savedSuggestions || []).some(item => item.id === id);
-    return `<div class="ask-item"><p class="ask-question">${escape(s.question)}</p><button class="text-button ask-save" data-save-ask-suggestion="${escape(id)}" data-save-question="${escape(s.question)}" data-save-context="${escape(s.context || '')}" data-save-category="${escape(s.category || '')}" aria-pressed="${saved}">${icon(saved ? 'check' : 'bookmark')} ${saved ? 'Saved' : 'Save'}</button></div>`;
+    return `<div class="ask-item"><p class="ask-question">${escape(q)}</p><button class="text-button ask-save" data-save-ask-suggestion="${escape(id)}" data-save-question="${escape(q)}" data-save-context="" data-save-category="" aria-pressed="${saved}">${icon(saved ? 'check' : 'bookmark')} ${saved ? 'Saved' : 'Save'}</button></div>`;
   }
 
-  // Assign each suggestion to a gap by context match, then by category
-  const assigned = new Set();
-  function matchFor(name, category) {
-    const byContext = suggestions.filter((s, i) => !assigned.has(i) && s.context && s.context.toLowerCase().includes(name.toLowerCase()));
-    if (byContext.length) { byContext.forEach(s => assigned.add(suggestions.indexOf(s))); return byContext; }
-    const byCat = suggestions.filter((s, i) => !assigned.has(i) && s.category === category);
-    byCat.forEach(s => assigned.add(suggestions.indexOf(s)));
-    return byCat;
-  }
-
-  const gapCards = [];
-  syms.forEach(sym => {
-    const sevLabel = sym.severity === 3 ? 'Significant' : sym.severity === 2 ? 'Moderate' : 'Mild';
-    const sevClass = sym.severity === 3 ? 'sev-high' : sym.severity === 2 ? 'sev-mid' : 'sev-low';
-    const related = matchFor(sym.name, 'Symptoms');
-    const dots = `<div class="severity-dots">${[1,2,3].map(n => `<span class="severity-dot${sym.severity >= n ? ' filled' : ''}"></span>`).join('')}</div>`;
-    const header = `<div class="gap-label-row">${dots}<strong>${escape(sym.name)}</strong><span class="gap-sev-pill ${sevClass}">${sevLabel}</span></div>`;
-    const questionsHTML = related.map((s, i) => askItemHTML(s, `ask-sym-${sym.id}`, i)).join('');
-    gapCards.push({ header, count: related.length, questionsHTML });
-  });
-  treats.forEach(t => {
-    const statusLabel = t.status === 'working' ? 'Working well' : t.status === 'partial' ? 'Partly helpful' : t.status === 'not-working' ? 'Not working' : 'Needs follow-up';
-    const related = matchFor(t.name, 'Treatments');
-    const header = `<div class="gap-label-row"><strong>${escape(t.name)}</strong><span class="status-badge status-${t.status || 'unknown'}">${statusLabel}</span></div>`;
-    const questionsHTML = related.map((s, i) => askItemHTML(s, `ask-treat-${t.id}`, i)).join('');
-    gapCards.push({ header, count: related.length, questionsHTML });
-  });
-  // Remaining unassigned suggestions
-  const remaining = suggestions.filter((_, i) => !assigned.has(i));
-  if (remaining.length) {
-    const questionsHTML = remaining.map((s, i) => askItemHTML(s, 'ask-other', i)).join('');
-    gapCards.push({ header: `<div class="gap-label-row"><strong>Monitoring &amp; next steps</strong></div>`, count: remaining.length, questionsHTML });
+  if (!gaps.length) {
+    return `<div class="ask-results"><p class="muted" style="padding:12px 0">No care gaps identified — log some symptoms and treatments first.</p><button class="text-button refresh-btn" data-action="run-ask-doctor">${icon('activity')} Refresh</button></div>`;
   }
 
   const chevron = `<svg class="gap-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4,6 8,10 12,6"/></svg>`;
-  const cardsHTML = gapCards.map(g => `<details class="gap-card"><summary class="gap-card-summary">${g.header}<span class="gap-count">${g.count} question${g.count !== 1 ? 's' : ''}</span>${chevron}</summary><div class="gap-card-questions">${g.questionsHTML || '<p class="small muted" style="padding:12px 0">No specific questions generated for this item.</p>'}</div></details>`).join('');
+  const cardsHTML = gaps.map((g, gapIdx) => {
+    const qs = Array.isArray(g.questions) ? g.questions : [];
+    const header = `<div class="gap-label-row"><strong>${escape(g.title || 'Care gap')}</strong></div>`;
+    const whyHTML = g.why ? `<p class="gap-why">${escape(g.why)}</p>` : '';
+    const questionsHTML = qs.map((q, qi) => questionHTML(q, gapIdx, qi)).join('');
+    return `<details class="gap-card"><summary class="gap-card-summary">${header}<span class="gap-count">${qs.length} question${qs.length !== 1 ? 's' : ''}</span>${chevron}</summary><div class="gap-card-questions">${whyHTML}${questionsHTML || '<p class="small muted" style="padding:8px 0">No questions generated for this gap.</p>'}</div></details>`;
+  }).join('');
 
   return `<div class="ask-results"><div class="ask-gaps">${cardsHTML}</div><button class="text-button refresh-btn" data-action="run-ask-doctor">${icon('activity')} Refresh</button></div>`;
 }
@@ -367,55 +340,68 @@ function showAddSymptomDialog(editId = null) {
         </div>
         <div id="symptom-staged-list" class="symptom-staged-list"></div>
         <input type="hidden" name="symptomData" id="symptom-data-field" value="[]">
-        <fieldset class="severity-fieldset" id="severity-section" style="display:none"><legend>Default severity for new symptoms</legend>
-          <div class="severity-options">
-            ${[{v:1,label:'Mild'},{v:2,label:'Moderate'},{v:3,label:'Significant'}].map(opt => `<label class="sev-opt"><input type="radio" name="severity" value="${opt.v}" ${opt.v===1?'checked':''}><span class="sev-dots">${[1,2,3].map(n=>`<span class="severity-dot${n<=opt.v?' filled':''}"></span>`).join('')}</span><span>${opt.label}</span></label>`).join('')}
-          </div>
-        </fieldset>
         <button class="primary full" type="submit" id="symptom-submit-btn" disabled>Add symptoms</button>
       </form>`);
     // Wire up multi-symptom JS after dialog renders
     requestAnimationFrame(() => {
-      const staged = new Map(); // name → severity (all start at selected radio value)
+      const staged = new Map(); // name → severity
       const dataField = document.getElementById('symptom-data-field');
       const stagedList = document.getElementById('symptom-staged-list');
-      const severitySection = document.getElementById('severity-section');
       const submitBtn = document.getElementById('symptom-submit-btn');
-      function getSeverity() { return Number(document.querySelector('input[name="severity"]:checked')?.value || 1); }
-      function refresh() {
+
+      function sevLabel(v) { return v === 3 ? 'Significant' : v === 2 ? 'Moderate' : 'Mild'; }
+      function sevClass(v) { return v === 3 ? 'sev-high' : v === 2 ? 'sev-mid' : 'sev-low'; }
+
+      function syncData() {
         dataField.value = JSON.stringify([...staged.entries()].map(([name, sev]) => ({ name, severity: sev })));
-        stagedList.innerHTML = [...staged.keys()].map(name => `<div class="symptom-staged-item"><span>${escape(name)}</span><div class="severity-dots">${[1,2,3].map(n=>`<span class="severity-dot${staged.get(name)>=n?' filled':''}"></span>`).join('')}</div><button class="icon-button" type="button" data-unstage="${escape(name)}" aria-label="Remove ${escape(name)}">${icon('close')}</button></div>`).join('');
+      }
+
+      function renderStaged() {
+        syncData();
         submitBtn.disabled = staged.size === 0;
         submitBtn.textContent = staged.size > 1 ? `Add ${staged.size} symptoms` : staged.size === 1 ? 'Add symptom' : 'Add symptoms';
-        severitySection.style.display = staged.size > 0 ? '' : 'none';
-        // sync staged severities to current radio
-        const sev = getSeverity();
-        staged.forEach((_, name) => staged.set(name, sev));
-        if (staged.size > 0) refresh_dots();
+        stagedList.innerHTML = [...staged.entries()].map(([name, sev]) => `
+          <div class="symptom-staged-item" data-staged-name="${escape(name)}">
+            <span class="staged-name">${escape(name)}</span>
+            <div class="staged-sev-picker">
+              ${[1,2,3].map(v => `<button class="staged-sev-btn${sev===v?' active':''}" type="button" data-sev-name="${escape(name)}" data-sev-val="${v}" title="${sevLabel(v)}">${[1,2,3].map(n=>`<span class="severity-dot${v>=n?' filled':''}"></span>`).join('')}</button>`).join('')}
+            </div>
+            <button class="icon-button" type="button" data-unstage="${escape(name)}" aria-label="Remove ${escape(name)}">${icon('close')}</button>
+          </div>`).join('');
       }
-      function refresh_dots() {
-        const sev = getSeverity();
-        staged.forEach((_, name) => staged.set(name, sev));
-        dataField.value = JSON.stringify([...staged.entries()].map(([name, s]) => ({ name, severity: s })));
-        document.querySelectorAll('.symptom-staged-item').forEach(el => {
-          const name = el.querySelector('span').textContent;
-          el.querySelectorAll('.severity-dot').forEach((dot, i) => dot.classList.toggle('filled', (staged.get(name)||1) > i));
-        });
-      }
+
       function toggleChip(name) {
-        if (staged.has(name)) { staged.delete(name); document.querySelector(`.symptom-toggle-chip[data-sym-name="${CSS.escape(name)}"]`)?.classList.remove('active'); }
-        else { staged.set(name, getSeverity()); document.querySelector(`.symptom-toggle-chip[data-sym-name="${CSS.escape(name)}"]`)?.classList.add('active'); }
-        refresh();
+        if (staged.has(name)) {
+          staged.delete(name);
+          document.querySelector(`.symptom-toggle-chip[data-sym-name="${CSS.escape(name)}"]`)?.classList.remove('active');
+        } else {
+          staged.set(name, 1);
+          document.querySelector(`.symptom-toggle-chip[data-sym-name="${CSS.escape(name)}"]`)?.classList.add('active');
+        }
+        renderStaged();
       }
+
       document.querySelectorAll('.symptom-toggle-chip').forEach(btn => btn.addEventListener('click', () => toggleChip(btn.dataset.symName)));
+
       document.getElementById('symptom-add-custom').addEventListener('click', () => {
         const inp = document.getElementById('symptom-custom-input');
         const val = inp.value.trim();
-        if (val && !staged.has(val)) { staged.set(val, getSeverity()); inp.value = ''; refresh(); }
+        if (val && !staged.has(val)) { staged.set(val, 1); inp.value = ''; renderStaged(); }
       });
-      document.getElementById('symptom-custom-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('symptom-add-custom').click(); } });
-      document.getElementById('symptom-staged-list').addEventListener('click', e => { const btn = e.target.closest('[data-unstage]'); if (btn) { staged.delete(btn.dataset.unstage); document.querySelector(`.symptom-toggle-chip[data-sym-name="${CSS.escape(btn.dataset.unstage)}"]`)?.classList.remove('active'); refresh(); } });
-      document.querySelectorAll('input[name="severity"]').forEach(r => r.addEventListener('change', refresh_dots));
+      document.getElementById('symptom-custom-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); document.getElementById('symptom-add-custom').click(); }
+      });
+
+      stagedList.addEventListener('click', e => {
+        const sevBtn = e.target.closest('[data-sev-name]');
+        if (sevBtn) { staged.set(sevBtn.dataset.sevName, Number(sevBtn.dataset.sevVal)); renderStaged(); return; }
+        const removeBtn = e.target.closest('[data-unstage]');
+        if (removeBtn) {
+          staged.delete(removeBtn.dataset.unstage);
+          document.querySelector(`.symptom-toggle-chip[data-sym-name="${CSS.escape(removeBtn.dataset.unstage)}"]`)?.classList.remove('active');
+          renderStaged();
+        }
+      });
     });
   }
 }
