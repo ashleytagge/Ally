@@ -742,15 +742,27 @@ const TOUR_STEPS = [
     before() {
       askDoctorState = 'done';
       askDoctorResults = {
-        summary: 'Based on your lupus diagnosis, joint pain, and current treatment, here are questions to bring to your next appointment.',
-        suggestions: [
-          { category: 'Symptoms', question: 'My joint pain has been rated significant. What tests or imaging should we consider at this stage?', context: 'Joint pain' },
-          { category: 'Symptoms', question: 'What is the relationship between my fatigue and lupus disease activity?', context: 'Fatigue' },
-          { category: 'Treatments', question: 'Hydroxychloroquine is only partially working for me. What alternatives or dose adjustments should we consider?', context: 'Hydroxychloroquine' },
-          { category: 'Monitoring', question: 'What lab values should I be tracking at each appointment to monitor disease activity?', context: 'Lupus monitoring' },
+        gaps: [
+          {
+            title: 'Joint pain getting worse',
+            why: 'Your pain is significant but no imaging has been ordered.',
+            questions: ['Should we do imaging on my joints now?', 'Is my pain level a sign of flare?'],
+          },
+          {
+            title: 'Medication only partly helping',
+            why: 'Hydroxychloroquine is not fully working for you.',
+            questions: ['What can we adjust or add to my treatment?', 'How long before we try something else?'],
+          },
+          {
+            title: 'Fatigue with no clear cause',
+            why: 'Your fatigue may be tied to disease activity.',
+            questions: ['Could my fatigue mean my lupus is more active?', 'What labs would show that?'],
+          },
         ],
       };
       render();
+      // Open first gap card so the save button is visible
+      requestAnimationFrame(() => { document.querySelector('.gap-card')?.setAttribute('open', ''); });
     },
   },
   // 6 — Nav: Find care
