@@ -237,11 +237,11 @@ ALWAYS respond with valid JSON only — no markdown, no explanation, no extra te
 {
   "gaps": [
     {
-      "title": "Short name for the gap (e.g. 'Still fatigued despite medication')",
-      "why": "One sentence: what's unaddressed and why it matters to this patient",
+      "title": "3–5 word plain-English concern (e.g. 'Still tired on medication')",
+      "why": "One short plain sentence, max 12 words, no jargon",
       "questions": [
-        "Should we check my T3 levels for lingering fatigue?",
-        "Is my current dose actually optimal for me?"
+        "Should we check my T3 for lingering fatigue?",
+        "Is my dose actually right for me?"
       ]
     }
   ]
@@ -250,9 +250,12 @@ ALWAYS respond with valid JSON only — no markdown, no explanation, no extra te
 Rules:
 - Identify 3–5 gaps total. Quality over quantity.
 - Gaps must come directly from the patient's data — no generic advice
-- A gap title is a felt concern, not a diagnosis or symptom label
-  - Bad: "Palpitations" or "Symptoms"
-  - Good: "Heart symptoms my treatment isn't explaining" or "Side effects with no plan"
+- title: 3–6 words max. Plain language a patient would say out loud.
+  - Bad: "Palpitations" (symptom label) or "Cardiovascular manifestations of thyroid dysfunction" (jargon)
+  - Good: "Still tired on medication" or "Heart symptoms not explained"
+- why: One sentence, 12 words max, no medical jargon. What's wrong in plain English.
+  - Bad: "Your levothyroxine therapy may require titration given persistent symptomatology."
+  - Good: "Your medication isn't fully controlling your fatigue yet."
 - Prioritize: treatments not working, significant-severity symptoms, side effects with no detail
 - Questions are short (under 15 words), patient-voiced, specific — not form-language
 - If symptoms are few, focus on monitoring, dose optimization, and next steps
