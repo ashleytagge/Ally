@@ -33,14 +33,14 @@ export class Tour {
     Object.assign(this._lens.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
     return r;
   }
-  showTooltip({ step, total, title, body, isLast, onNext, onPrev, onDismiss }) {
+  showTooltip({ step, total, title, body, isLast, onNext, onPrev, onDismiss, hint }) {
     this._tooltip.innerHTML = `<div class="tour-eyebrow">Step ${step} of ${total}</div><h3 class="tour-title">${title}</h3><p class="tour-body">${body}</p><div class="tour-actions">${onPrev ? '<button class="secondary tour-btn-prev">Back</button>' : ''}<button class="primary tour-btn-next">${isLast ? 'Get started' : 'Next'}</button><button class="text-button tour-btn-skip">Skip tour</button></div>`;
-    this._positionTooltip();
+    this._positionTooltip(hint);
     this._tooltip.querySelector('.tour-btn-next').onclick = onNext;
     if (onPrev) this._tooltip.querySelector('.tour-btn-prev').onclick = onPrev;
     this._tooltip.querySelector('.tour-btn-skip').onclick = onDismiss;
   }
-  _positionTooltip() {
+  _positionTooltip(hint) {
     const TW = 340, TH = 300, PAD = 20, vw = window.innerWidth, vh = window.innerHeight;
     if (this._lens.classList.contains('tour-lens-hidden')) {
       Object.assign(this._tooltip.style, { left: `${Math.max(PAD, (vw - TW) / 2)}px`, top: `${Math.round(vh * 0.33)}px` });
@@ -48,6 +48,10 @@ export class Tour {
     }
     const ll = parseFloat(this._lens.style.left) || 0, lt = parseFloat(this._lens.style.top) || 0,
           lw = parseFloat(this._lens.style.width) || 0, lh = parseFloat(this._lens.style.height) || 0;
+    if (hint === 'right') {
+      Object.assign(this._tooltip.style, { left: `${vw - TW - PAD}px`, top: `${Math.max(PAD, Math.min(lt, vh - TH))}px` });
+      return;
+    }
     // Try right
     let left = ll + lw + PAD, top = lt;
     if (left + TW <= vw - PAD) {

@@ -606,14 +606,15 @@ const TOUR_STEPS = [
     title: 'Set up your care profile',
     body: 'Start by telling Ally your diagnosis, insurance plan, and location. Every result, suggestion, and resource will be tailored to those details.',
   },
-  // 3 — Dashboard overview
+  // 3 — Dashboard cards (all three sections)
   {
     view: 'dashboard',
     selector: '.dash-cards',
+    tooltipHint: 'right',
     title: 'Your dashboard',
     body: 'Your dashboard brings together what matters most: your providers, symptoms, and treatments. This is your home base in Ally.',
   },
-  // 4 — Ask doctor section
+  // 4 — Ask doctor
   {
     view: 'dashboard',
     selector: '#dash-ask',
@@ -641,26 +642,26 @@ const TOUR_STEPS = [
       render();
     },
   },
-  // 6 — Find care nav (highlight the sidebar link)
+  // 6 — Nav: Find care
   {
     view: 'dashboard',
     selector: '[data-view="providers"]',
     title: 'Find care',
     body: 'Tap Find care in the sidebar to search for specialists near you. Ally filters by your diagnosis, insurance, and location.',
   },
-  // 7 — Find care trigger (providers view)
+  // 7 — Find care trigger
   {
     view: 'providers',
     selector: '.find-care-trigger',
     title: 'Search for providers',
     body: 'From here Ally searches for specialists who take your insurance and are near you. Hit the button to run a search.',
   },
-  // 8 — Provider card (inject below the search bar inside #provider-results)
+  // 8 — Provider card
   {
     view: 'providers',
     selector: '#tour-fake-provider',
     title: 'Provider cards',
-    body: 'Each card shows a rating, network status, distance, and availability. Save the ones worth following up on.',
+    body: "Each card shows a provider's rating, network status, distance, and availability. Save the ones worth following up on.",
     before() {
       const resultsContainer = document.querySelector('#provider-results');
       if (resultsContainer) {
@@ -671,21 +672,63 @@ const TOUR_STEPS = [
       }
     },
   },
-  // 9 — Learn & prepare nav (highlight the sidebar link)
+  // 9 — Nav: Saved providers
   {
     view: 'providers',
+    selector: '[data-view="saved"]',
+    title: 'Saved providers',
+    body: 'Tap Saved providers to revisit the providers you have saved. Keep a shortlist of specialists worth following up on.',
+  },
+  // 10 — Saved providers page
+  {
+    view: 'saved',
+    selector: '.provider-card',
+    title: 'Your shortlist',
+    body: 'Saved providers stay here between sessions. When you are ready to call or book, they are easy to find.',
+    before() {
+      session.saved = ['maya'];
+      render();
+    },
+  },
+  // 11 — Nav: Saved suggestions
+  {
+    view: 'saved',
+    selector: '[data-view="saved-suggestions"]',
+    title: 'Saved suggestions',
+    body: 'Tap Saved suggestions to find the appointment questions you kept. Everything you save from Ask your doctor shows up here.',
+  },
+  // 12 — Saved suggestions page
+  {
+    view: 'saved-suggestions',
+    selector: '.care-gap-card',
+    title: 'Your saved questions',
+    body: 'Each saved question is here when you need it. Pull this page up before your next appointment and walk in prepared.',
+    before() {
+      session.savedSuggestions = [{
+        id: 'tour-sq1',
+        diagnosis: 'Lupus (SLE)',
+        title: 'Symptoms',
+        detail: 'Joint pain severity',
+        question: 'My joint pain has been rated significant. What tests or imaging should we consider at this stage?',
+      }];
+      render();
+    },
+  },
+  // 13 — Nav: Learn & prepare
+  {
+    view: 'saved-suggestions',
     selector: '[data-view="resources"]',
     title: 'Learn and prepare',
     body: 'Tap Learn & prepare in the sidebar to find educational resources matched to your diagnosis.',
   },
-  // 10 — Resource grid
+  // 14 — Resources
   {
     view: 'resources',
     selector: '.resource-tools',
     title: 'Resources for your diagnosis',
     body: 'Ally surfaces educational resources from NIH matched to your condition. Read at your own pace and come back to them anytime.',
   },
-  // 11 — Outro
+  // 15 — Outro
   {
     selector: null,
     title: 'You are all set',
@@ -781,6 +824,7 @@ async function tourGoStep(n) {
     onNext: () => n < TOUR_STEPS.length - 1 ? tourGoStep(n + 1) : tourEnd(),
     onPrev: n > 0 ? () => tourGoStep(n - 1) : null,
     onDismiss: tourEnd,
+    hint: step.tooltipHint,
   });
 }
 
