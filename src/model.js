@@ -5,7 +5,7 @@ export function networkLabel(provider, profile) {
   return provider.plans.includes(profile.insurance) ? 'Sample plan match' : 'No sample plan match';
 }
 export function distance(provider, profile) {
-  return Number((provider.miles * ({ denver: 1, slc: 1.2, phoenix: 1.5 }[profile?.location] || 1)).toFixed(1));
+  return Number((provider.miles * ({ slc: 1, provo: 0.9, ogden: 1.1, stgeorge: 1.3 }[profile?.location] || 1)).toFixed(1));
 }
 export function findProviders(profile, filters, savedOnly = null) {
   const condition = profile.condition || (Array.isArray(profile.conditions) ? profile.conditions[0] : null);
@@ -28,19 +28,9 @@ export function findProviders(profile, filters, savedOnly = null) {
 }
 export function validProfile(p) { if (!p) return false; const conds = Array.isArray(p.conditions) ? p.conditions : (p.condition ? [p.condition] : []); return conds.length > 0 && conds.every(c => conditions.includes(c)) && insurers.includes(p.insurance) && Object.hasOwn(locations, p.location); }
 // Session-only storage avoids retaining diagnosis/insurance after the browser session.
-const DEFAULT_PROVIDERS = [
-  { id: 'default-prov-1', name: 'Dr. Linda Rawson, MD', office: 'Holladay Family Medicine', specialty: 'Primary Care', isCurrent: true, inNetwork: true },
-  { id: 'default-prov-2', name: 'Dr. Elena Christofides, MD', office: 'Utah Endocrinology Associates', specialty: 'Endocrinologist', isCurrent: true, inNetwork: true },
-];
-const DEFAULT_SYMPTOMS = [
-  { id: 'default-sym-1', name: 'Fatigue', severity: 2 },
-  { id: 'default-sym-2', name: 'Hair thinning', severity: 3 },
-  { id: 'default-sym-3', name: 'Weight gain', severity: 2 },
-];
-const DEFAULT_TREATMENTS = [
-  { id: 'default-treat-1', name: 'Levothyroxine', type: 'Medication', status: 'working', sideEffects: false },
-  { id: 'default-treat-2', name: 'Gluten-free diet', type: 'Lifestyle', status: 'unknown', sideEffects: false },
-];
+const DEFAULT_PROVIDERS = [];
+const DEFAULT_SYMPTOMS = [];
+const DEFAULT_TREATMENTS = [];
 
 export function readState(storage) {
   try {
