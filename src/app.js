@@ -1,4 +1,5 @@
 import { conditions, insurers, locations, providers, resources, demoProfile } from './data.js';
+import { Tour } from './tour.js';
 import { askAlly } from './agent1.js';
 import { findAppointmentSlots } from './agent2.js';
 import { askDoctor } from './agent3.js';
@@ -10,6 +11,13 @@ const dialog = document.querySelector('#dialog');
 let session;
 try { session = readState(sessionStorage); } catch { session = readState({ getItem: () => null }); }
 let view = 'welcome';
+
+// --- Tour state ---
+let _activeTour = null;
+let _tourStep = 0;
+let _tourSavedSession = null;
+let _tourSavedAskState = null;
+let _tourSavedAskResults = null;
 let filters = initialFilters();
 let comparison = [];
 let resourceQuery = '';
@@ -512,7 +520,7 @@ document.addEventListener('click', event => {
     case 'walkthrough-start': dialog.close(); profileForm(); break;
     case 'home': navigate(session.profile ? 'dashboard' : 'welcome'); break;
     case 'demo': session.profile = { ...demoProfile }; persist(); navigate('dashboard'); break;
-    case 'walkthrough': showWalkthrough(); break;
+    case 'walkthrough': tourStart(); break;
     case 'onboard': profileForm(); break;
     case 'profile': profileForm(true); break;
     case 'about': about(); break;
@@ -575,4 +583,170 @@ document.addEventListener('submit', event => {
   }
 });
 dialog.addEventListener('click', e => { if (e.target === dialog && (e.clientX < dialog.getBoundingClientRect().left || e.clientX > dialog.getBoundingClientRect().right || e.clientY < dialog.getBoundingClientRect().top || e.clientY > dialog.getBoundingClientRect().bottom)) dialog.close(); });
+// ============================================================
+// SPOTLIGHT TOUR
+// ============================================================
+
+function tourFakeProviderHTML() {
+  return `<div id="tour-fake-provider-wrap"><div class="results-toolbar"><p role="status"><strong>8</strong> providers found <span>· Salt Lake City, UT</span></p></div><div class="provider-grid"><article class="provider-card" id="tour-fake-provider"><div class="provider-top"><div class="avatar teal">MC</div><div class="provider-name"><h3>Dr. Maya Chen</h3><p>Rheumatology</p></div><button class="icon-button save" aria-label="Save Dr. Maya Chen">${icon('bookmark')}</button></div><div class="provider-facts"><span class="rating">★ 4.8</span><span class="network match">${icon('check')} In network</span><span>${icon('pin')} 2.4 mi</span><span>${icon('clock')} 12 days</span></div><p class="provider-description">Accepts Blue Cross Blue Shield PPO. Specializes in autoimmune and connective tissue conditions.</p><div class="provider-bottom"><span></span><button class="text-button">View details ${icon('arrow')}</button></div></article></div></div>`;
+}
+
+const TOUR_STEPS = [
+  {
+    view: 'dashboard',
+    selector: null,
+    title: 'Welcome to Ally',
+    body: 'Ally helps women with autoimmune diagnoses find the right care, ask the right questions, and understand their condition. Here is how it works.',
+  },
+  {
+    view: 'dashboard',
+    selector: '.topbar-edit-prefs',
+    title: 'Set up your care profile',
+    body: 'Start by telling Ally your diagnosis, insurance plan, and location. Every provider search, suggested question, and resource you see will be filtered around those details.',
+  },
+  {
+    view: 'dashboard',
+    selector: '.dash-grid',
+    title: 'Your dashboard',
+    body: 'Your dashboard pulls together what matters most. This is your starting point for every appointment, search, and decision.',
+  },
+  {
+    view: 'dashboard',
+    selector: '#dash-ask',
+    title: 'Generate appointment questions',
+    body: 'Ally uses your diagnosis to generate a specific list of questions to bring to your next appointment. Tap generate, review the list, and save what applies to you.',
+    before() { askDoctorState = 'idle'; askDoctorResults = null; render(); },
+  },
+  {
+    view: 'dashboard',
+    selector: '.ask-item',
+    title: 'Save a suggestion',
+    body: 'Save any question that fits your situation. Your saved questions collect in one tab so you can pull them up right before you walk into the office.',
+    before() {
+      askDoctorState = 'done';
+      askDoctorResults = {
+        summary: 'Based on your lupus diagnosis, joint pain, and current treatment, here are questions to bring to your next appointment.',
+        suggestions: [
+          { category: 'Symptoms', question: 'My joint pain has been rated significant. What tests or imaging should we consider at this stage?', context: 'Joint pain' },
+          { category: 'Symptoms', question: 'What is the relationship between my fatigue and lupus disease activity?', context: 'Fatigue' },
+          { category: 'Treatments', question: 'Hydroxychloroquine is only partially working for me. What alternatives or dose adjustments should we consider?', context: 'Hydroxychloroquine' },
+          { category: 'Monitoring', question: 'What lab values should I be tracking at each appointment to monitor disease activity?', context: 'Lupus monitoring' },
+        ],
+      };
+      render();
+    },
+  },
+  {
+    view: 'providers',
+    selector: '.find-care-trigger',
+    title: 'Find care',
+    body: 'Search for specialists who take your insurance and filter by distance, rating, and availability. The results are based on your location and plan.',
+  },
+  {
+    view: 'providers',
+    selector: '#tour-fake-provider',
+    title: 'Provider cards',
+    body: 'Each provider card shows their rating, patient reviews, distance from your area, availability, and network status. Save the ones worth following up on.',
+    before() {
+      if (!document.querySelector('#tour-fake-provider-wrap')) {
+        const main = document.querySelector('#main');
+        if (main) main.insertAdjacentHTML('afterbegin', tourFakeProviderHTML());
+      }
+    },
+  },
+  {
+    view: 'resources',
+    selector: '.resource-grid',
+    title: 'Learn and prepare',
+    body: 'The Learn and Prepare tab surfaces educational resources matched to your diagnosis. Read at your own pace and come back to them anytime.',
+  },
+  {
+    selector: null,
+    title: 'You are all set',
+    body: 'That is Ally. Your providers, your questions, and your resources, all in one place. Set up your profile and make it yours.',
+  },
+];
+
+function tourStart() {
+  if (_activeTour) return;
+  if (dialog.open) dialog.close();
+
+  _tourSavedSession = JSON.parse(JSON.stringify(session));
+  _tourSavedAskState = askDoctorState;
+  _tourSavedAskResults = askDoctorResults;
+
+  // Inject fake demo data so tour has content to show
+  session.profile = { conditions: ['Lupus (SLE)'], condition: 'Lupus (SLE)', insurance: 'Blue Cross Blue Shield', location: 'slc' };
+  session.symptoms = [
+    { id: 'tour-s1', name: 'Joint pain', severity: 3 },
+    { id: 'tour-s2', name: 'Fatigue', severity: 2 },
+    { id: 'tour-s3', name: 'Brain fog', severity: 1 },
+  ];
+  session.treatments = [{ id: 'tour-t1', name: 'Hydroxychloroquine', type: 'Medication', status: 'partial' }];
+  session.saved = [];
+  session.savedSuggestions = [];
+  askDoctorState = 'idle';
+  askDoctorResults = null;
+  for (const k in aiCache) delete aiCache[k];
+
+  _activeTour = new Tour();
+  _activeTour.mount();
+  navigate('dashboard');
+  requestAnimationFrame(() => requestAnimationFrame(() => tourGoStep(0)));
+}
+
+function tourEnd() {
+  if (!_activeTour) return;
+  document.querySelector('#tour-fake-provider-wrap')?.remove();
+  _activeTour.unmount();
+  _activeTour = null;
+
+  // Restore real session
+  if (_tourSavedSession) {
+    Object.keys(session).forEach(k => delete session[k]);
+    Object.assign(session, _tourSavedSession);
+    _tourSavedSession = null;
+  }
+  askDoctorState = _tourSavedAskState || 'idle';
+  askDoctorResults = _tourSavedAskResults || null;
+  navigate('dashboard');
+}
+
+async function tourGoStep(n) {
+  if (!_activeTour) return;
+  _tourStep = n;
+
+  // Always clean up injected elements before each step
+  document.querySelector('#tour-fake-provider-wrap')?.remove();
+
+  const step = TOUR_STEPS[n];
+
+  // Navigate if this step requires a different view
+  if (step.view && step.view !== view) {
+    navigate(step.view);
+    await new Promise(r => requestAnimationFrame(r));
+    await new Promise(r => requestAnimationFrame(r));
+  }
+
+  // Run before hook (may call render())
+  if (step.before) {
+    step.before();
+    await new Promise(r => requestAnimationFrame(r));
+    await new Promise(r => requestAnimationFrame(r));
+  }
+
+  _activeTour.highlight(step.selector);
+  _activeTour.showTooltip({
+    step: n + 1,
+    total: TOUR_STEPS.length,
+    title: step.title,
+    body: step.body,
+    isLast: n === TOUR_STEPS.length - 1,
+    onNext: () => n < TOUR_STEPS.length - 1 ? tourGoStep(n + 1) : tourEnd(),
+    onPrev: n > 0 ? () => tourGoStep(n - 1) : null,
+    onDismiss: tourEnd,
+  });
+}
+
+
 render();
