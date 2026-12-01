@@ -181,7 +181,7 @@ function providerCard(p, compact = false) {
 function filterControls() {
   const userConds = Array.isArray(session.profile?.conditions) ? session.profile.conditions : [session.profile?.condition].filter(Boolean);
   const diagnosisOptions = [`<option value="all" ${filters.diagnosis === 'all' ? 'selected' : ''}>All diagnoses</option>`, ...userConds.map(c => `<option value="${escape(c)}" ${filters.diagnosis === c ? 'selected' : ''}>${escape(c)}</option>`)];
-  return `<div class="filter-panel"><div class="search-field">${icon('search')}<input type="search" id="provider-search" list="provider-search-suggestions" aria-label="Search providers by name or specialty" placeholder="Try “Endocrinology” or a doctor name" value="${escape(filters.query)}"></div><datalist id="provider-search-suggestions"><option value="Endocrinology"><option value="Rheumatology"><option value="Gastroenterology"><option value="Primary care"><option value="Maya Chen"><option value="Sarah Williams"></datalist><div class="filter-row"><label>Diagnosis<select data-filter="diagnosis">${diagnosisOptions.join('')}</select></label><label>Distance<select data-filter="distance"><option value="any" ${filters.distance === 'any' ? 'selected' : ''}>Any radius</option><option value="5" ${filters.distance === '5' ? 'selected' : ''}>Within 5 miles</option><option value="10" ${filters.distance === '10' ? 'selected' : ''}>Within 10 miles</option><option value="25" ${filters.distance === '25' ? 'selected' : ''}>Within 25 miles</option></select></label><label>Rating<select data-filter="rating"><option value="any" ${filters.rating === 'any' ? 'selected' : ''}>Any rating</option><option value="4.5" ${filters.rating === '4.5' ? 'selected' : ''}>4.5 stars and up</option><option value="4" ${filters.rating === '4' ? 'selected' : ''}>4 stars and up</option></select></label><label>Clinic size<select data-filter="clinicSize"><option value="any" ${filters.clinicSize === 'any' ? 'selected' : ''}>Any size</option><option value="small" ${filters.clinicSize === 'small' ? 'selected' : ''}>Small · up to 5</option><option value="medium" ${filters.clinicSize === 'medium' ? 'selected' : ''}>Medium · 6–15</option><option value="large" ${filters.clinicSize === 'large' ? 'selected' : ''}>Large · 16+</option></select></label></div></div>`;
+  return `<div class="filter-panel"><div class="search-field">${icon('search')}<input type="search" id="provider-search" list="provider-search-suggestions" aria-label="Search providers by name or specialty" placeholder="Try “Endocrinology” or a doctor name" value="${escape(filters.query)}"></div><datalist id="provider-search-suggestions"><option value="Rheumatology"><option value="Endocrinology"><option value="Gastroenterology"><option value="Neurology"><option value="Dermatology"><option value="Immunology"><option value="Hematology"><option value="Nephrology"><option value="Pulmonology"><option value="Cardiology"><option value="Primary care"><option value="Gynecology"><option value="Ophthalmology"><option value="Orthopedics"><option value="Psychiatry"></datalist><div class="filter-row"><label>Diagnosis<select data-filter="diagnosis">${diagnosisOptions.join('')}</select></label><label>Distance<select data-filter="distance"><option value="any" ${filters.distance === 'any' ? 'selected' : ''}>Any radius</option><option value="5" ${filters.distance === '5' ? 'selected' : ''}>Within 5 miles</option><option value="10" ${filters.distance === '10' ? 'selected' : ''}>Within 10 miles</option><option value="25" ${filters.distance === '25' ? 'selected' : ''}>Within 25 miles</option></select></label><label>Rating<select data-filter="rating"><option value="any" ${filters.rating === 'any' ? 'selected' : ''}>Any rating</option><option value="4.5" ${filters.rating === '4.5' ? 'selected' : ''}>4.5 stars and up</option><option value="4" ${filters.rating === '4' ? 'selected' : ''}>4 stars and up</option></select></label><label>Clinic size<select data-filter="clinicSize"><option value="any" ${filters.clinicSize === 'any' ? 'selected' : ''}>Any size</option><option value="small" ${filters.clinicSize === 'small' ? 'selected' : ''}>Small · up to 5</option><option value="medium" ${filters.clinicSize === 'medium' ? 'selected' : ''}>Medium · 6–15</option><option value="large" ${filters.clinicSize === 'large' ? 'selected' : ''}>Large · 16+</option></select></label></div></div>`;
 }
 function directory() {
   const saved = view === 'saved';
@@ -255,23 +255,52 @@ function showWalkthrough() {
 function renderAskGroups(results) {
   const suggestions = results.suggestions || [];
   const summary = results.summary || '';
-  const order = ['Symptoms', 'Treatments', 'Monitoring', 'Next Steps'];
-  const grouped = {};
-  suggestions.forEach(s => {
-    const cat = s.category || 'Other';
-    if (!grouped[cat]) grouped[cat] = [];
-    grouped[cat].push(s);
+  const syms = session.symptoms || [];
+  const treats = session.treatments || [];
+
+  function askItemHTML(s, idPrefix, idx) {
+    const id = `${idPrefix}-${idx}`;
+    const saved = (session.savedSuggestions || []).some(item => item.id === id);
+    return `<div class="ask-item"><p class="ask-question">${escape(s.question)}</p><button class="text-button ask-save" data-save-ask-suggestion="${escape(id)}" data-save-question="${escape(s.question)}" data-save-context="${escape(s.context || '')}" data-save-category="${escape(s.category || '')}" aria-pressed="${saved}">${icon(saved ? 'check' : 'bookmark')} ${saved ? 'Saved' : 'Save'}</button></div>`;
+  }
+
+  // Assign each suggestion to a gap by context match, then by category
+  const assigned = new Set();
+  function matchFor(name, category) {
+    const byContext = suggestions.filter((s, i) => !assigned.has(i) && s.context && s.context.toLowerCase().includes(name.toLowerCase()));
+    if (byContext.length) { byContext.forEach(s => assigned.add(suggestions.indexOf(s))); return byContext; }
+    const byCat = suggestions.filter((s, i) => !assigned.has(i) && s.category === category);
+    byCat.forEach(s => assigned.add(suggestions.indexOf(s)));
+    return byCat;
+  }
+
+  const gapCards = [];
+  syms.forEach(sym => {
+    const sevLabel = sym.severity === 3 ? 'Significant' : sym.severity === 2 ? 'Moderate' : 'Mild';
+    const sevClass = sym.severity === 3 ? 'sev-high' : sym.severity === 2 ? 'sev-mid' : 'sev-low';
+    const related = matchFor(sym.name, 'Symptoms');
+    const dots = `<div class="severity-dots">${[1,2,3].map(n => `<span class="severity-dot${sym.severity >= n ? ' filled' : ''}"></span>`).join('')}</div>`;
+    const header = `<div class="gap-label-row">${dots}<strong>${escape(sym.name)}</strong><span class="gap-sev-pill ${sevClass}">${sevLabel}</span></div>`;
+    const questionsHTML = related.map((s, i) => askItemHTML(s, `ask-sym-${sym.id}`, i)).join('');
+    gapCards.push({ header, count: related.length, questionsHTML });
   });
-  const cats = order.filter(c => grouped[c]).concat(Object.keys(grouped).filter(c => !order.includes(c)));
-  const groups = cats.map(cat => {
-    const items = grouped[cat].map((s, i) => {
-      const id = `ask-${cat}-${i}`;
-      const saved = (session.savedSuggestions || []).some(item => item.id === id);
-      return `<div class="ask-item"><p class="ask-question">${escape(s.question)}</p>${s.context ? `<p class="ask-context">${escape(s.context)}</p>` : ''}<button class="text-button ask-save" data-save-ask-suggestion="${escape(id)}" data-save-question="${escape(s.question)}" data-save-context="${escape(s.context || '')}" data-save-category="${escape(cat)}" aria-pressed="${saved}">${icon(saved ? 'check' : 'bookmark')} ${saved ? 'Saved' : 'Save suggestion'}</button></div>`;
-    }).join('');
-    return `<div class="ask-group"><h4 class="ask-group-header">${escape(cat)}</h4>${items}</div>`;
-  }).join('');
-  return `<div class="ask-results">${summary ? `<p class="ask-summary">${escape(summary)}</p>` : ''}<div class="ask-list">${groups}</div><button class="text-button refresh-btn" data-action="run-ask-doctor">${icon('activity')} Refresh suggestions</button></div>`;
+  treats.forEach(t => {
+    const statusLabel = t.status === 'working' ? 'Working well' : t.status === 'partial' ? 'Partly helpful' : t.status === 'not-working' ? 'Not working' : 'Needs follow-up';
+    const related = matchFor(t.name, 'Treatments');
+    const header = `<div class="gap-label-row"><strong>${escape(t.name)}</strong><span class="status-badge status-${t.status || 'unknown'}">${statusLabel}</span></div>`;
+    const questionsHTML = related.map((s, i) => askItemHTML(s, `ask-treat-${t.id}`, i)).join('');
+    gapCards.push({ header, count: related.length, questionsHTML });
+  });
+  // Remaining unassigned suggestions
+  const remaining = suggestions.filter((_, i) => !assigned.has(i));
+  if (remaining.length) {
+    const questionsHTML = remaining.map((s, i) => askItemHTML(s, 'ask-other', i)).join('');
+    gapCards.push({ header: `<div class="gap-label-row"><strong>Monitoring &amp; next steps</strong></div>`, count: remaining.length, questionsHTML });
+  }
+
+  const cardsHTML = gapCards.map(g => `<details class="gap-card"><summary class="gap-card-summary">${g.header}<span class="gap-count">${g.count} question${g.count !== 1 ? 's' : ''}</span></summary><div class="gap-card-questions">${g.questionsHTML || '<p class="small muted" style="padding:12px 0">No specific questions generated for this item.</p>'}</div></details>`).join('');
+
+  return `<div class="ask-results">${summary ? `<p class="ask-summary">${escape(summary)}</p>` : ''}<div class="ask-gaps">${cardsHTML}</div><button class="text-button refresh-btn" data-action="run-ask-doctor">${icon('activity')} Refresh</button></div>`;
 }
 
 async function runAskDoctor() {
