@@ -35,6 +35,16 @@ function focusedCondition() {
   const list = Array.isArray(session.profile.conditions) ? session.profile.conditions : [session.profile.condition].filter(Boolean);
   return activeCondition && list.includes(activeCondition) ? activeCondition : (list[0] || '');
 }
+function fmtDate(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  const now = new Date();
+  const diff = now - d;
+  if (diff < 86400000 && d.getDate() === now.getDate()) return 'Today';
+  if (diff < 172800000 && now.getDate() - d.getDate() === 1) return 'Yesterday';
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return months[d.getMonth()] + ' ' + d.getDate() + (d.getFullYear() !== now.getFullYear() ? ', ' + d.getFullYear() : '');
+}
 const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const icons = {
   heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',
@@ -158,12 +168,12 @@ function dashboard() {
 
   const symptomsCard = `<section class="dash-card" id="dash-symptoms">
     <div class="dash-card-head"><h2>My Symptoms</h2><button class="text-button" data-action="add-symptom">${icon('plus')} Add symptom</button></div>
-    ${syms.length ? syms.map(sym => `<div class="dash-symptom-item"><span>${escape(sym.name)}</span><div class="dash-sym-right"><div class="severity-dots">${[1,2,3].map(n => `<span class="severity-dot${sym.severity >= n ? ' filled' : ''}"></span>`).join('')}</div><button class="icon-button" data-edit-symptom="${escape(sym.id)}" aria-label="Edit ${escape(sym.name)}">${icon('edit')}</button><button class="icon-button" data-remove-symptom="${escape(sym.id)}" aria-label="Remove ${escape(sym.name)}">${icon('close')}</button></div></div>`).join('') : `<div class="dash-empty">${icon('activity')}<p>Tracking your symptoms helps Ally suggest better questions for your next appointment.</p></div>`}
+    ${syms.length ? syms.map(sym => `<div class="dash-symptom-item"><div class="dash-sym-left"><span>${escape(sym.name)}</span>${sym.addedAt ? `<span class=\"item-since\">Since ${fmtDate(sym.addedAt)}</span>` : ""}${sym.severityHistory?.length ? `<span class=\"item-history-hint\">${sym.severityHistory.length} update${sym.severityHistory.length > 1 ? "s" : ""}</span>` : ""}</div><div class="dash-sym-right"><div class="severity-dots">${[1,2,3].map(n => `<span class="severity-dot${sym.severity >= n ? ' filled' : ''}"></span>`).join('')}</div><button class="icon-button" data-edit-symptom="${escape(sym.id)}" aria-label="Edit ${escape(sym.name)}">${icon('edit')}</button><button class="icon-button" data-remove-symptom="${escape(sym.id)}" aria-label="Remove ${escape(sym.name)}">${icon('close')}</button></div></div>`).join('') : `<div class="dash-empty">${icon('activity')}<p>Tracking your symptoms helps Ally suggest better questions for your next appointment.</p></div>`}
   </section>`;
 
   const treatmentsCard = `<section class="dash-card dash-card-wide" id="dash-treatments">
     <div class="dash-card-head"><h2>My Treatments</h2><button class="text-button" data-action="add-treatment">${icon('plus')} Add treatment</button></div>
-    ${treats.length ? `<div class="dash-treatments-grid">${treats.map(t => `<div class="dash-treatment-item"><div class="dash-treatment-top"><strong>${escape(t.name)}</strong><div class="dash-treat-actions"><button class="icon-button" data-edit-treatment="${escape(t.id)}" aria-label="Edit ${escape(t.name)}">${icon('edit')}</button><button class="icon-button" data-remove-treatment="${escape(t.id)}" aria-label="Remove ${escape(t.name)}">${icon('close')}</button></div></div><span class="treatment-type">${escape(t.type || 'Medication')}</span><div class="dash-treatment-status"><span class="status-badge status-${t.status || 'unknown'}">${t.status === 'working' ? 'Working' : t.status === 'partial' ? 'Partially' : t.status === 'not-working' ? 'Not working' : 'No update'}</span>${t.sideEffects ? `<span class="side-effects-flag" title="${t.sideEffectsDetail ? escape(t.sideEffectsDetail) : 'Side effects'}">Side effects${t.sideEffectsDetail ? ': ' + escape(t.sideEffectsDetail) : ' noted'}</span>` : ''}</div><button class="text-button aid-btn" data-action="find-aid" data-treatment="${escape(t.name)}">${icon('leaf')} Find coverage options</button></div>`).join('')}</div>` : `<div class="dash-empty">${icon('pill')}<p>Add medications, supplements, and other treatments you're currently following.</p></div>`}
+    ${treats.length ? `<div class="dash-treatments-grid">${treats.map(t => `<div class="dash-treatment-item"><div class="dash-treatment-top"><strong>${escape(t.name)}</strong><div class="dash-treat-actions"><button class="icon-button" data-edit-treatment="${escape(t.id)}" aria-label="Edit ${escape(t.name)}">${icon('edit')}</button><button class="icon-button" data-remove-treatment="${escape(t.id)}" aria-label="Remove ${escape(t.name)}">${icon('close')}</button></div></div><div class="treatment-meta"><span class="treatment-type">${escape(t.type || 'Medication')}</span>${t.addedAt ? `<span class=\"item-since\">Since ${fmtDate(t.addedAt)}</span>` : ""}${t.statusHistory?.length ? `<span class=\"item-history-hint\">${t.statusHistory.length} update${t.statusHistory.length > 1 ? "s" : ""}</span>` : ""}</div><div class="dash-treatment-status"><span class="status-badge status-${t.status || 'unknown'}">${t.status === 'working' ? 'Working' : t.status === 'partial' ? 'Partially' : t.status === 'not-working' ? 'Not working' : 'No update'}</span>${t.sideEffects ? `<span class="side-effects-flag" title="${t.sideEffectsDetail ? escape(t.sideEffectsDetail) : 'Side effects'}">Side effects${t.sideEffectsDetail ? ': ' + escape(t.sideEffectsDetail) : ' noted'}</span>` : ''}</div><button class="text-button aid-btn" data-action="find-aid" data-treatment="${escape(t.name)}">${icon('leaf')} Find coverage options</button></div>`).join('')}</div>` : `<div class="dash-empty">${icon('pill')}<p>Add medications, supplements, and other treatments you're currently following.</p></div>`}
   </section>`;
 
   const askDoctorSection = `<section class="dash-ask-doctor" id="dash-ask">
@@ -691,13 +701,19 @@ document.addEventListener('submit', event => {
     if (editId) {
       const name = fd.name?.trim();
       if (!name) return;
-      const item = { id: editId, name, severity: Number(fd.severity) || 1 };
+      const existing = session.symptoms.find(s => s.id === editId);
+      const newSeverity = Number(fd.severity) || 1;
+      const severityHistory = [...(existing?.severityHistory || [])];
+      if (existing && existing.severity !== newSeverity) {
+        severityHistory.push({ date: Date.now(), severity: existing.severity });
+      }
+      const item = { id: editId, name, severity: newSeverity, addedAt: existing?.addedAt || Date.now(), severityHistory };
       session.symptoms = session.symptoms.map(s => s.id === editId ? item : s);
     } else {
       let items = [];
       try { items = JSON.parse(fd.symptomData || '[]'); } catch(e) {}
       items.forEach(({ name, severity }) => {
-        if (name?.trim()) session.symptoms.push({ id: crypto.randomUUID(), name: name.trim(), severity: Number(severity) || 1 });
+        if (name?.trim()) session.symptoms.push({ id: crypto.randomUUID(), name: name.trim(), severity: Number(severity) || 1, addedAt: Date.now(), severityHistory: [] });
       });
     }
     persist(); dialog.close(); navigate('dashboard');
@@ -705,8 +721,15 @@ document.addEventListener('submit', event => {
   if (event.target.id === 'add-treatment-form') {
     event.preventDefault();
     const fd = Object.fromEntries(new FormData(event.target));
-    const item = { id: event.target.dataset.editId || Date.now().toString(), name: fd.name.trim(), type: fd.type || 'Medication', status: fd.status || 'unknown', sideEffects: 'sideEffects' in fd, sideEffectsDetail: ('sideEffects' in fd && fd.sideEffectsDetail?.trim()) ? fd.sideEffectsDetail.trim() : '' };
-    if (event.target.dataset.editId) { session.treatments = session.treatments.map(t => t.id === item.id ? item : t); } else { session.treatments = [...session.treatments, item]; }
+    const tEditId = event.target.dataset.editId;
+    const tExisting = tEditId ? session.treatments.find(t => t.id === tEditId) : null;
+    const newStatus = fd.status || 'unknown';
+    const statusHistory = [...(tExisting?.statusHistory || [])];
+    if (tExisting && tExisting.status !== newStatus) {
+      statusHistory.push({ date: Date.now(), status: tExisting.status });
+    }
+    const item = { id: tEditId || Date.now().toString(), name: fd.name.trim(), type: fd.type || 'Medication', status: newStatus, sideEffects: 'sideEffects' in fd, sideEffectsDetail: ('sideEffects' in fd && fd.sideEffectsDetail?.trim()) ? fd.sideEffectsDetail.trim() : '', addedAt: tExisting?.addedAt || Date.now(), statusHistory };
+    if (tEditId) { session.treatments = session.treatments.map(t => t.id === item.id ? item : t); } else { session.treatments = [...session.treatments, item]; }
     persist(); dialog.close(); navigate('dashboard');
   }
 });

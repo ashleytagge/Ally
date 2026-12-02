@@ -332,3 +332,10 @@ details[open]>.gap-card-summary .gap-chevron{transform:rotate(180deg)}
 .gap-why{font-size:12px;color:#6a8a73;margin:0 0 10px;line-height:1.45;padding:7px 10px;background:#f5f8f3;border-radius:6px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 
 .welcome-feature-card{border:0}
+/* History tracking: timestamps + update hints */
+.dash-sym-left{display:flex;flex-direction:column;gap:1px;min-width:0}
+.item-since{font-size:9px;color:var(--muted, #9aa593);line-height:1.2}
+.item-history-hint{font-size:9px;color:var(--accent, #5a7a52);font-weight:500;line-height:1.2}
+.treatment-meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:2px}
+.treatment-meta .item-since{font-size:9px;color:var(--muted, #9aa593)}
+.treatment-meta .item-history-hint{font-size:9px;color:var(--accent, #5a7a52);font-weight:500}
