@@ -743,42 +743,19 @@ function tourFakeProviderHTML() {
 }
 
 const TOUR_STEPS = [
-  // 1 — Welcome
-  {
-    view: 'dashboard',
-    selector: null,
-    title: 'Welcome to Ally',
-    body: 'Ally helps women with autoimmune diagnoses find the right care, ask the right questions, and understand their condition. Here is a quick look at how it works.',
-  },
-  // 2 — Edit preferences
-  {
-    view: 'dashboard',
-    selector: '.topbar-edit-prefs',
-    title: 'Set up your care profile',
-    body: 'Start by telling Ally your diagnosis, insurance plan, and location. Every result, suggestion, and resource will be tailored to those details.',
-  },
-  // 3 — Dashboard cards (all three sections)
+  // 1 — Dashboard
   {
     view: 'dashboard',
     selector: '.dash-cards',
-    tooltipHint: 'right',
     title: 'Your dashboard',
-    body: 'Your dashboard brings together what matters most: your providers, symptoms, and treatments. This is your home base in Ally.',
+    body: 'This is your home base in Ally. Here you can track your providers, symptoms, and treatments — everything Ally needs to give you personalized guidance.',
   },
-  // 4 — Ask doctor
+  // 2 — Ask your doctor
   {
     view: 'dashboard',
     selector: '#dash-ask',
-    title: 'Generate appointment questions',
-    body: 'Ally uses your diagnosis, symptoms, and treatments to build a list of questions for your next appointment. Hit generate and save the ones that apply.',
-    before() { askDoctorState = 'idle'; askDoctorResults = null; render(); },
-  },
-  // 5 — Save a suggestion
-  {
-    view: 'dashboard',
-    selector: '.ask-item',
-    title: 'Save a suggestion',
-    body: 'Save any question that fits. Your saved questions collect in one tab so you can pull them up right before you walk in.',
+    title: 'Ask your doctor about',
+    body: 'Ally looks at your diagnosis, symptoms, and treatments to identify gaps in your care and suggest questions to bring to your next appointment.',
     before() {
       askDoctorState = 'done';
       askDoctorResults = {
@@ -801,30 +778,15 @@ const TOUR_STEPS = [
         ],
       };
       render();
-      // Open first gap card so the save button is visible
       requestAnimationFrame(() => { document.querySelector('.gap-card')?.setAttribute('open', ''); });
     },
   },
-  // 6 — Nav: Find care
-  {
-    view: 'dashboard',
-    selector: '[data-view="providers"]',
-    title: 'Find care',
-    body: 'Tap Find care in the sidebar to search for specialists near you. Ally filters by your diagnosis, insurance, and location.',
-  },
-  // 7 — Find care trigger
-  {
-    view: 'providers',
-    selector: '.find-care-trigger',
-    title: 'Search for providers',
-    body: 'From here Ally searches for specialists who take your insurance and are near you. Hit the button to run a search.',
-  },
-  // 8 — Provider card
+  // 3 — Find care
   {
     view: 'providers',
     selector: '#tour-fake-provider',
-    title: 'Provider cards',
-    body: "Each card shows a provider's rating, network status, distance, and availability. Save the ones worth following up on.",
+    title: 'Find care',
+    body: 'Search for specialists who take your insurance and are near you. Save any provider you want to follow up with.',
     before() {
       const resultsContainer = document.querySelector('#provider-results');
       if (resultsContainer) {
@@ -835,37 +797,12 @@ const TOUR_STEPS = [
       }
     },
   },
-  // 9 — Nav: Saved providers
-  {
-    view: 'providers',
-    selector: '[data-view="saved"]',
-    title: 'Saved providers',
-    body: 'Tap Saved providers to revisit the providers you have saved. Keep a shortlist of specialists worth following up on.',
-  },
-  // 10 — Saved providers page
-  {
-    view: 'saved',
-    selector: '.provider-card',
-    title: 'Your shortlist',
-    body: 'Saved providers stay here between sessions. When you are ready to call or book, they are easy to find.',
-    before() {
-      session.saved = ['maya'];
-      render();
-    },
-  },
-  // 11 — Nav: Saved suggestions
-  {
-    view: 'saved',
-    selector: '[data-view="saved-suggestions"]',
-    title: 'Saved suggestions',
-    body: 'Tap Saved suggestions to find the appointment questions you kept. Everything you save from Ask your doctor shows up here.',
-  },
-  // 12 — Saved suggestions page
+  // 4 — Saved questions
   {
     view: 'saved-suggestions',
     selector: '.care-gap-card',
-    title: 'Your saved questions',
-    body: 'Each saved question is here when you need it. Pull this page up before your next appointment and walk in prepared.',
+    title: 'Saved questions',
+    body: 'Questions you save from Ask your doctor collect here. Pull up this page right before your appointment and walk in prepared.',
     before() {
       session.savedSuggestions = [{
         id: 'tour-sq1',
@@ -877,27 +814,14 @@ const TOUR_STEPS = [
       render();
     },
   },
-  // 13 — Nav: Learn & prepare
-  {
-    view: 'saved-suggestions',
-    selector: '[data-view="resources"]',
-    title: 'Learn and prepare',
-    body: 'Tap Learn & prepare in the sidebar to find educational resources matched to your diagnosis.',
-  },
-  // 14 — Resources
+  // 5 — Learn & prepare
   {
     view: 'resources',
     selector: '.resource-tools',
-    title: 'Resources for your diagnosis',
-    body: 'Ally surfaces educational resources from NIH matched to your condition. Read at your own pace and come back to them anytime.',
+    title: 'Learn and prepare',
+    body: 'Find educational resources matched to your diagnosis from trusted sources. Read at your own pace and come back anytime.',
   },
-  // 15 — Outro
-  {
-    selector: null,
-    title: 'You are all set',
-    body: 'That is Ally. Your providers, your questions, and your resources, all in one place. Set up your profile and make it yours.',
-  },
-];
+]
 
 function tourStart() {
   if (_activeTour) return;
