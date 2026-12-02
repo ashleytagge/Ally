@@ -644,9 +644,9 @@ document.addEventListener('click', event => {
         if (!hasDash) {
           showDialog(`<div class="personalize-prompt">
             <h2>Get more out of Ally ✦</h2>
-            <p>Your suggestions will be way more personal if you add your symptoms and treatments first.</p>
+            <p>Your suggestions will be way more personal if you add your symptoms and treatments to your dashboard below first.</p>
             <div class="personalize-actions">
-              <button class="primary" data-action="personalize-dashboard">Add my info</button>
+              <button class="primary" data-action="personalize-dashboard">Personalize my dashboard</button>
               <button class="text-button" data-action="run-ask-doctor">Generate anyway</button>
             </div>
           </div>`);
@@ -656,7 +656,7 @@ document.addEventListener('click', event => {
         break;
       }
       case 'personalize-dashboard': dialog.close(); navigate('dashboard'); requestAnimationFrame(() => { document.getElementById('dash-cards')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); break;
-      case 'run-ask-doctor': askDoctorState = 'loading'; askDoctorResults = null; askDoctorError = null; render(); runAskDoctor(); break;
+      case 'run-ask-doctor': if (dialog.open) dialog.close(); askDoctorState = 'loading'; askDoctorResults = null; askDoctorError = null; render(); runAskDoctor(); break;
     case 'add-provider': showAddProviderDialog(); break;
     case 'add-symptom': showAddSymptomDialog(); break;
     case 'add-treatment': showAddTreatmentDialog(); break;
@@ -743,38 +743,28 @@ function tourFakeProviderHTML() {
 }
 
 const TOUR_STEPS = [
-  // 1 — Dashboard
+  // 1 — Your dashboard
   {
     view: 'dashboard',
     selector: '.dash-cards',
+    navSelector: '[data-view="dashboard"]',
     title: 'Your dashboard',
-    body: 'This is your home base in Ally. Here you can track your providers, symptoms, and treatments — everything Ally needs to give you personalized guidance.',
+    body: 'This is your home base in Ally. Add your current providers, symptoms, and treatments to track patterns in your autoimmune condition, so Ally can give you more relevant suggestions over time.',
   },
-  // 2 — Ask your doctor
+  // 2 — Ask your doctor about
   {
     view: 'dashboard',
     selector: '#dash-ask',
+    navSelector: '[data-view="dashboard"]',
     title: 'Ask your doctor about',
-    body: 'Ally looks at your diagnosis, symptoms, and treatments to identify gaps in your care and suggest questions to bring to your next appointment.',
+    body: 'Generate a personalized list of questions for your next appointment. Ally looks at your diagnosis, symptoms, and treatments to identify gaps in your care and give you the words to bring them up.',
     before() {
       askDoctorState = 'done';
       askDoctorResults = {
         gaps: [
-          {
-            title: 'Joint pain getting worse',
-            why: 'Your pain is significant but no imaging has been ordered.',
-            questions: ['Should we do imaging on my joints now?', 'Is my pain level a sign of flare?'],
-          },
-          {
-            title: 'Medication only partly helping',
-            why: 'Hydroxychloroquine is not fully working for you.',
-            questions: ['What can we adjust or add to my treatment?', 'How long before we try something else?'],
-          },
-          {
-            title: 'Fatigue with no clear cause',
-            why: 'Your fatigue may be tied to disease activity.',
-            questions: ['Could my fatigue mean my lupus is more active?', 'What labs would show that?'],
-          },
+          { title: 'Joint pain getting worse', why: 'Your pain is significant but no imaging has been ordered.', questions: ['Should we do imaging on my joints now?', 'Is my pain level a sign of flare?'] },
+          { title: 'Medication only partly helping', why: 'Hydroxychloroquine is not fully working for you.', questions: ['What can we adjust or add to my treatment?', 'How long before we try something else?'] },
+          { title: 'Fatigue with no clear cause', why: 'Your fatigue may be tied to disease activity.', questions: ['Could my fatigue mean my lupus is more active?', 'What labs would show that?'] },
         ],
       };
       render();
@@ -785,41 +775,34 @@ const TOUR_STEPS = [
   {
     view: 'providers',
     selector: '#tour-fake-provider',
+    navSelector: '[data-view="providers"]',
     title: 'Find care',
-    body: 'Search for specialists who take your insurance and are near you. Save any provider you want to follow up with.',
+    body: 'Search for specialists who accept your insurance and are near you. Save any provider you want to follow up with and they will appear in your Saved providers list.',
     before() {
       const resultsContainer = document.querySelector('#provider-results');
-      if (resultsContainer) {
-        resultsContainer.innerHTML = tourFakeProviderHTML();
-      } else {
-        const main = document.querySelector('#main');
-        if (main) main.insertAdjacentHTML('beforeend', tourFakeProviderHTML());
-      }
+      if (resultsContainer) { resultsContainer.innerHTML = tourFakeProviderHTML(); }
+      else { const main = document.querySelector('#main'); if (main) main.insertAdjacentHTML('beforeend', tourFakeProviderHTML()); }
     },
   },
   // 4 — Saved questions
   {
     view: 'saved-suggestions',
     selector: '.care-gap-card',
+    navSelector: '[data-view="saved-suggestions"]',
     title: 'Saved questions',
-    body: 'Questions you save from Ask your doctor collect here. Pull up this page right before your appointment and walk in prepared.',
+    body: 'Any question you save from Ask your doctor collects here. Pull up this page right before your appointment so you walk in knowing exactly what to ask.',
     before() {
-      session.savedSuggestions = [{
-        id: 'tour-sq1',
-        diagnosis: 'Lupus (SLE)',
-        title: 'Symptoms',
-        detail: 'Joint pain severity',
-        question: 'My joint pain has been rated significant. What tests or imaging should we consider at this stage?',
-      }];
+      session.savedSuggestions = [{ id: 'tour-sq1', diagnosis: 'Lupus (SLE)', title: 'Symptoms', detail: 'Joint pain severity', question: 'My joint pain has been rated significant. What tests or imaging should we consider at this stage?' }];
       render();
     },
   },
-  // 5 — Learn & prepare
+  // 5 — Learn and prepare
   {
     view: 'resources',
     selector: '.resource-tools',
+    navSelector: '[data-view="resources"]',
     title: 'Learn and prepare',
-    body: 'Find educational resources matched to your diagnosis from trusted sources. Read at your own pace and come back anytime.',
+    body: 'Browse educational resources matched to your diagnosis from trusted sources like NIH. Use these to better understand your condition before your next visit.',
   },
 ]
 
@@ -870,12 +853,8 @@ function tourEnd() {
   // Mirror the home-page "Get started" (data-action="onboard") behavior:
   // if the user already has a profile go straight to their dashboard,
   // otherwise land back on welcome and open the profile-setup dialog.
-  if (session.profile) {
-    navigate('dashboard');
-  } else {
-    navigate('welcome');
-    profileForm();
-  }
+  navigate('welcome');
+  profileForm();
 }
 
 async function tourGoStep(n) {
@@ -901,7 +880,7 @@ async function tourGoStep(n) {
     await new Promise(r => requestAnimationFrame(r));
   }
 
-  _activeTour.highlight(step.selector);
+  _activeTour.highlight(step.selector, step.navSelector);
   _activeTour.showTooltip({
     step: n + 1,
     total: TOUR_STEPS.length,

@@ -265,9 +265,10 @@ dialog{color:#2f4236;position:fixed;border:1px solid #d7dfd0;border-radius:15px;
 /* ============================================================
    SPOTLIGHT TOUR
    ============================================================ */
-.tour-overlay{position:fixed;inset:0;z-index:800;pointer-events:all}
-.tour-lens{position:fixed;z-index:850;border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,0.58);pointer-events:none;transition:left .3s,top .3s,width .3s,height .3s}
-.tour-lens-hidden{box-shadow:none;width:0!important;height:0!important}
+/* tour-overlay-svg handled via inline SVG in tour.js */
+.tour-lens{position:fixed;z-index:850;border-radius:10px;border:2px solid rgba(255,255,255,0.75);box-shadow:0 0 0 1px rgba(255,255,255,0.15),0 0 16px rgba(255,255,255,0.12);pointer-events:none;transition:left .25s,top .25s,width .25s,height .25s}
+.tour-lens-nav{border-color:rgba(255,255,255,0.55);border-radius:8px}
+.tour-lens-hidden{opacity:0;width:0!important;height:0!important;border:none}
 .tour-tooltip{position:fixed;z-index:900;background:#fff;border-radius:16px;padding:24px 28px;width:340px;box-shadow:0 12px 48px rgba(0,0,0,0.18);display:flex;flex-direction:column;gap:14px}
 .tour-eyebrow{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--green);opacity:.7}
 .tour-title{font-size:16px;font-weight:650;color:#2c4a37;margin:0;line-height:1.3}
@@ -339,3 +340,10 @@ details[open]>.gap-card-summary .gap-chevron{transform:rotate(180deg)}
 .treatment-meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:2px}
 .treatment-meta .item-since{font-size:9px;color:var(--muted, #9aa593)}
 .treatment-meta .item-history-hint{font-size:9px;color:var(--accent, #5a7a52);font-weight:500}
+
+/* Personalize popup spacing + button layout */
+.personalize-prompt{text-align:center;padding:8px 4px 4px}
+.personalize-prompt p{margin-bottom:24px;line-height:1.55}
+.personalize-actions{display:flex;flex-direction:column;align-items:center;gap:12px}
+.personalize-actions .primary{width:100%;max-width:280px}
+.personalize-actions .text-button{font-size:13px;color:var(--muted,#9aa593)}
