@@ -1,5 +1,5 @@
 // Entirely fictional fixtures. Never describe these as verified providers or networks.
-export const conditions = ['Hashimoto’s thyroiditis', 'Rheumatoid arthritis', 'Lupus (SLE)', 'Celiac disease', 'Psoriasis / Psoriatic arthritis', 'Multiple sclerosis', 'Type 1 diabetes', 'Sjögren’s syndrome', 'Crohn’s disease', 'Ulcerative colitis', 'Still figuring it out'];
+export const conditions = ['Hashimoto’s thyroiditis', 'Rheumatoid arthritis', 'Lupus (SLE)', 'Celiac disease', 'Psoriasis / Psoriatic arthritis', 'Multiple sclerosis', 'Type 1 diabetes', 'Sjögren’s syndrome', 'Crohn’s disease', 'Ulcerative colitis', 'Not sure'];
 export const insurers = ['Aetna', 'Blue Cross Blue Shield', 'Cigna', 'Select Health', 'UnitedHealthcare', 'Other / not sure', 'Uninsured / self-pay'];
 export const locations = {
   slc: { label: 'Salt Lake City, UT', zip: '84101' },
