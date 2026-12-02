@@ -374,7 +374,7 @@ function showAddSymptomDialog(editId = null) {
           <div class="symptom-staged-item" data-staged-name="${escape(name)}">
             <span class="staged-name">${escape(name)}</span>
             <div class="staged-sev-picker">
-              ${[1,2,3].map(v => `<button class="staged-sev-btn${sev===v?' active':''}" type="button" data-sev-name="${escape(name)}" data-sev-val="${v}" title="${sevLabel(v)}">${[1,2,3].map(n=>`<span class="severity-dot${v>=n?' filled':''}"></span>`).join('')}</button>`).join('')}
+              ${[1,2,3].map(v => `<button class="staged-sev-btn${sev===v?' active':''}" type="button" data-sev-name="${escape(name)}" data-sev-val="${v}">${sevLabel(v)}</button>`).join('')}
             </div>
             <button class="icon-button" type="button" data-unstage="${escape(name)}" aria-label="Remove ${escape(name)}">${icon('close')}</button>
           </div>`).join('');

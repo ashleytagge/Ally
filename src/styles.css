@@ -320,10 +320,9 @@ details[open]>.gap-card-summary .gap-chevron{transform:rotate(180deg)}
 
 /* ── Per-symptom severity picker + gap why text ── */
 .staged-sev-picker{display:flex;gap:4px;align-items:center}
-.staged-sev-btn{display:flex;gap:2px;align-items:center;padding:4px 6px;border:1px solid #dde8d5;border-radius:6px;background:#fff;cursor:pointer;opacity:.55;transition:opacity .15s,border-color .15s}
-.staged-sev-btn.active{opacity:1;border-color:#2c4a37;background:#f0f5ee}
-.staged-sev-btn:hover{opacity:.85}
-.staged-sev-btn .severity-dot{width:7px;height:7px}
+.staged-sev-btn{font-size:12px;font-weight:500;padding:4px 10px;border:1px solid #dde8d5;border-radius:20px;background:#fff;cursor:pointer;color:#6b8f71;transition:all .15s}
+.staged-sev-btn.active{border-color:#2c4a37;background:#2c4a37;color:#fff}
+.staged-sev-btn:hover:not(.active){border-color:#2c4a37;color:#2c4a37}
 .symptom-staged-item{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#f5f8f3;border:1px solid #dde8d5;border-radius:8px;font-size:13px}
 .staged-name{flex:1;font-weight:500;color:#2c4a37}
 .gap-why{font-size:12px;color:#6a8a73;margin:0 0 10px;line-height:1.5;padding:8px 10px;background:#f5f8f3;border-radius:6px}
