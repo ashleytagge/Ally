@@ -339,8 +339,7 @@ function showAddSymptomDialog(editId = null) {
       </form>`);
   } else {
     // Add mode: multi-symptom with chip-based selection
-    showDialog(`<span class="eyebrow">ADD SYMPTOMS</span>
-      <h2>What are you experiencing?</h2>
+    showDialog(`<h2>What are you experiencing?</h2>
       <p class="form-hint">Select all that apply, or type your own below.</p>
       <form id="add-symptom-form" data-edit-id="">
         <div class="symptom-chip-grid" id="symptom-chip-grid">${chips.map(c => `<button class="chip symptom-toggle-chip" type="button" data-sym-name="${escape(c)}">${escape(c)}</button>`).join('')}</div>
@@ -420,29 +419,126 @@ function showAddTreatmentDialog(editId = null) {
   const chips = ['Levothyroxine','Liothyronine (T3)','Selenium supplement','Vitamin D','Gluten-free diet','Low-carb diet','Stress management','Acupuncture'];
   const types = ['Medication','Supplement','Lifestyle','Other'];
   const statuses = [{v:'working',label:'Working well'},{v:'partial',label:'Somewhat'},{v:'not-working',label:'Not working'},{v:'unknown',label:'Too early to tell'}];
-  showDialog(`<span class="eyebrow">${existing ? 'EDIT' : 'ADD'} TREATMENT</span>
-    <h2>${existing ? 'Update treatment' : 'What are you currently trying?'}</h2>
-    <div class="quick-chips">${chips.map(c => `<button class="chip" type="button" data-chip-target="treatment-name" data-chip-value="${escape(c)}">${escape(c)}</button>`).join('')}</div>
-    <form id="add-treatment-form" data-edit-id="${editId || ''}">
-      <label class="form-label">Treatment name<input type="text" name="name" id="treatment-name" required placeholder="Medication, supplement, or lifestyle change" value="${existing ? escape(existing.name) : ''}" autocomplete="off"></label>
-      <label class="form-label">Type<select name="type">${types.map(t=>`<option value="${t}" ${existing && existing.type===t?'selected':''}>${t==='Lifestyle'?'Lifestyle change':t}</option>`).join('')}</select></label>
-      <fieldset class="radio-group status-group"><legend>Is this working for you?</legend>
-        ${statuses.map(o=>`<label class="radio-label"><input type="radio" name="status" value="${o.v}" ${(existing?existing.status===o.v:o.v==='unknown')?'checked':''}> ${o.label}</label>`).join('')}
-      </fieldset>
-      <label class="check-label"><input type="checkbox" name="sideEffects" id="side-effects-check" ${existing && existing.sideEffects?'checked':''}> I\'m experiencing side effects</label>
-      <div class="side-effects-detail" id="side-effects-detail" style="${existing && existing.sideEffects?'':'display:none'}">
-        <label class="form-label" style="margin-top:4px">Which side effects?<input type="text" name="sideEffectsDetail" placeholder="e.g. nausea, fatigue, headaches" value="${existing && existing.sideEffectsDetail ? escape(existing.sideEffectsDetail) : ''}"></label>
-      </div>
-      ${editId ? `<button class="text-button remove-link" type="button" data-remove-treatment="${editId}">Remove treatment</button>` : ''}
-      <button class="primary full" type="submit">${existing ? 'Save changes' : 'Add treatment'}</button>
-    </form>`);
-  requestAnimationFrame(() => {
-    const cb = document.getElementById('side-effects-check');
-    const detail = document.getElementById('side-effects-detail');
-    if (cb && detail) {
-      cb.addEventListener('change', () => { detail.style.display = cb.checked ? '' : 'none'; });
-    }
-  });
+
+  if (existing) {
+    // Edit mode: single treatment form
+    showDialog(`<span class="eyebrow">EDIT TREATMENT</span>
+      <h2>Update treatment</h2>
+      <form id="add-treatment-form" data-edit-id="${editId}">
+        <label class="form-label">Treatment name<input type="text" name="name" id="treatment-name" required placeholder="Medication, supplement, or lifestyle change" value="${escape(existing.name)}" autocomplete="off"></label>
+        <label class="form-label">Type<select name="type">${types.map(t=>`<option value="${t}" ${existing.type===t?'selected':''}>${t==='Lifestyle'?'Lifestyle change':t}</option>`).join('')}</select></label>
+        <fieldset class="radio-group status-group"><legend>Is this working for you?</legend>
+          ${statuses.map(o=>`<label class="radio-label"><input type="radio" name="status" value="${o.v}" ${existing.status===o.v?'checked':''}> ${o.label}</label>`).join('')}
+        </fieldset>
+        <label class="check-label"><input type="checkbox" name="sideEffects" id="side-effects-check" ${existing.sideEffects?'checked':''}> I'm experiencing side effects</label>
+        <div class="side-effects-detail" id="side-effects-detail" style="${existing.sideEffects?'':'display:none'}">
+          <label class="form-label" style="margin-top:4px">Which side effects?<input type="text" name="sideEffectsDetail" placeholder="e.g. nausea, fatigue, headaches" value="${existing.sideEffectsDetail ? escape(existing.sideEffectsDetail) : ''}"></label>
+        </div>
+        <button class="text-button remove-link" type="button" data-remove-treatment="${editId}">Remove treatment</button>
+        <button class="primary full" type="submit">Save changes</button>
+      </form>`);
+    requestAnimationFrame(() => {
+      const cb = document.getElementById('side-effects-check');
+      const detail = document.getElementById('side-effects-detail');
+      if (cb && detail) cb.addEventListener('change', () => { detail.style.display = cb.checked ? '' : 'none'; });
+    });
+  } else {
+    // Add mode: multi-treatment staging
+    showDialog(`<h2>What are you currently trying?</h2>
+      <p class="form-hint">Select all that apply, or type your own below.</p>
+      <form id="add-treatment-form" data-edit-id="">
+        <div class="symptom-chip-grid" id="treatment-chip-grid">${chips.map(c => `<button class="chip symptom-toggle-chip" type="button" data-treat-name="${escape(c)}">${escape(c)}</button>`).join('')}</div>
+        <div class="symptom-custom-row">
+          <input type="text" id="treatment-custom-input" placeholder="Other treatment…" autocomplete="off">
+          <button class="secondary" type="button" id="treatment-add-custom">Add</button>
+        </div>
+        <div id="treatment-staged-list" class="symptom-staged-list"></div>
+        <input type="hidden" name="treatmentData" id="treatment-data-field" value="[]">
+        <button class="primary full" type="submit" id="treatment-submit-btn" disabled>Add treatments</button>
+      </form>`);
+
+    requestAnimationFrame(() => {
+      const staged = new Map(); // name -> { type, status }
+      const dataField = document.getElementById('treatment-data-field');
+      const stagedList = document.getElementById('treatment-staged-list');
+      const submitBtn = document.getElementById('treatment-submit-btn');
+
+      function statusLabel(v) { return v === 'working' ? 'Working' : v === 'partial' ? 'Somewhat' : v === 'not-working' ? 'Not working' : 'Too early'; }
+
+      function syncData() {
+        dataField.value = JSON.stringify([...staged.entries()].map(([name, d]) => ({ name, type: d.type, status: d.status })));
+      }
+
+      function renderStaged() {
+        syncData();
+        submitBtn.disabled = staged.size === 0;
+        submitBtn.textContent = staged.size > 1 ? `Add ${staged.size} treatments` : staged.size === 1 ? 'Add treatment' : 'Add treatments';
+        stagedList.innerHTML = [...staged.entries()].map(([name, d]) => `
+          <div class="symptom-staged-item treat-staged-item" data-staged-name="${escape(name)}">
+            <span class="staged-name">${escape(name)}</span>
+            <div class="treat-staged-controls">
+              <select class="treat-type-sel" data-treat-name="${escape(name)}">
+                ${types.map(t => `<option value="${t}"${d.type===t?' selected':''}>${t==='Lifestyle'?'Lifestyle change':t}</option>`).join('')}
+              </select>
+              <div class="staged-sev-picker treat-status-picker">
+                ${['working','partial','not-working','unknown'].map(v => `<button class="staged-sev-btn${d.status===v?' active':''}" type="button" data-status-name="${escape(name)}" data-status-val="${v}">${statusLabel(v)}</button>`).join('')}
+              </div>
+            </div>
+            <button class="icon-button" type="button" data-untreat="${escape(name)}" aria-label="Remove ${escape(name)}">${icon('close')}</button>
+          </div>`).join('');
+      }
+
+      function toggleChip(name) {
+        if (staged.has(name)) {
+          staged.delete(name);
+          document.querySelector(`.symptom-toggle-chip[data-treat-name="${CSS.escape(name)}"]`)?.classList.remove('active');
+        } else {
+          staged.set(name, { type: 'Medication', status: 'unknown' });
+          document.querySelector(`.symptom-toggle-chip[data-treat-name="${CSS.escape(name)}"]`)?.classList.add('active');
+        }
+        renderStaged();
+      }
+
+      document.getElementById('treatment-chip-grid').addEventListener('click', e => {
+        const chip = e.target.closest('[data-treat-name]');
+        if (chip) toggleChip(chip.dataset.treatName);
+      });
+
+      document.getElementById('treatment-add-custom').addEventListener('click', () => {
+        const inp = document.getElementById('treatment-custom-input');
+        const name = inp.value.trim();
+        if (name && !staged.has(name)) { staged.set(name, { type: 'Medication', status: 'unknown' }); renderStaged(); }
+        inp.value = '';
+      });
+
+      document.getElementById('treatment-custom-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); document.getElementById('treatment-add-custom').click(); }
+      });
+
+      stagedList.addEventListener('change', e => {
+        const sel = e.target.closest('.treat-type-sel');
+        if (sel && staged.has(sel.dataset.treatName)) {
+          staged.get(sel.dataset.treatName).type = sel.value;
+          syncData();
+        }
+      });
+
+      stagedList.addEventListener('click', e => {
+        const statusBtn = e.target.closest('[data-status-name]');
+        if (statusBtn && staged.has(statusBtn.dataset.statusName)) {
+          staged.get(statusBtn.dataset.statusName).status = statusBtn.dataset.statusVal;
+          renderStaged();
+          return;
+        }
+        const removeBtn = e.target.closest('[data-untreat]');
+        if (removeBtn) {
+          staged.delete(removeBtn.dataset.untreat);
+          document.querySelector(`.symptom-toggle-chip[data-treat-name="${CSS.escape(removeBtn.dataset.untreat)}"]`)?.classList.remove('active');
+          renderStaged();
+        }
+      });
+    });
+  }
 }
 async function showFindAidDialog(treatmentName) {
   showDialog(`<span class="eyebrow">COVERAGE OPTIONS</span>
@@ -722,14 +818,21 @@ document.addEventListener('submit', event => {
     event.preventDefault();
     const fd = Object.fromEntries(new FormData(event.target));
     const tEditId = event.target.dataset.editId;
-    const tExisting = tEditId ? session.treatments.find(t => t.id === tEditId) : null;
-    const newStatus = fd.status || 'unknown';
-    const statusHistory = [...(tExisting?.statusHistory || [])];
-    if (tExisting && tExisting.status !== newStatus) {
-      statusHistory.push({ date: Date.now(), status: tExisting.status });
+    if (tEditId) {
+      // Edit mode: single item
+      const tExisting = session.treatments.find(t => t.id === tEditId);
+      const newStatus = fd.status || 'unknown';
+      const statusHistory = [...(tExisting?.statusHistory || [])];
+      if (tExisting && tExisting.status !== newStatus) statusHistory.push({ date: Date.now(), status: tExisting.status });
+      const item = { id: tEditId, name: fd.name.trim(), type: fd.type || 'Medication', status: newStatus, sideEffects: 'sideEffects' in fd, sideEffectsDetail: ('sideEffects' in fd && fd.sideEffectsDetail?.trim()) ? fd.sideEffectsDetail.trim() : '', addedAt: tExisting?.addedAt || Date.now(), statusHistory };
+      session.treatments = session.treatments.map(t => t.id === item.id ? item : t);
+    } else {
+      // Add mode: multi-item from staged list
+      const items = JSON.parse(fd.treatmentData || '[]');
+      items.forEach(({ name, type, status }) => {
+        if (name?.trim()) session.treatments.push({ id: crypto.randomUUID(), name: name.trim(), type: type || 'Medication', status: status || 'unknown', sideEffects: false, sideEffectsDetail: '', addedAt: Date.now(), statusHistory: [] });
+      });
     }
-    const item = { id: tEditId || Date.now().toString(), name: fd.name.trim(), type: fd.type || 'Medication', status: newStatus, sideEffects: 'sideEffects' in fd, sideEffectsDetail: ('sideEffects' in fd && fd.sideEffectsDetail?.trim()) ? fd.sideEffectsDetail.trim() : '', addedAt: tExisting?.addedAt || Date.now(), statusHistory };
-    if (tEditId) { session.treatments = session.treatments.map(t => t.id === item.id ? item : t); } else { session.treatments = [...session.treatments, item]; }
     persist(); dialog.close(); navigate('dashboard');
   }
 });
