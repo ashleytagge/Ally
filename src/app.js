@@ -643,7 +643,7 @@ document.addEventListener('click', event => {
         const hasDash = (session.symptoms||[]).length > 0 || (session.treatments||[]).length > 0 || (session.myProviders||[]).length > 0;
         if (!hasDash) {
           showDialog(`<div class="personalize-prompt">
-            <h2>Get more out of Ally ✦</h2>
+            <h2>Get more out of Ally AI</h2>
             <p>Your suggestions will be way more personal if you add your symptoms and treatments to your dashboard below first.</p>
             <div class="personalize-actions">
               <button class="primary" data-action="personalize-dashboard">Personalize my dashboard</button>

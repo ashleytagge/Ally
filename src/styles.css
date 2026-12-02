@@ -342,8 +342,8 @@ details[open]>.gap-card-summary .gap-chevron{transform:rotate(180deg)}
 .treatment-meta .item-history-hint{font-size:9px;color:var(--accent, #5a7a52);font-weight:500}
 
 /* Personalize popup spacing + button layout */
-.personalize-prompt{text-align:center;padding:8px 4px 4px}
+.personalize-prompt{text-align:left;padding:8px 4px 4px}
 .personalize-prompt p{margin-bottom:24px;line-height:1.55}
-.personalize-actions{display:flex;flex-direction:column;align-items:center;gap:12px}
-.personalize-actions .primary{width:100%;max-width:280px}
+.personalize-actions{display:flex;flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap}
+.personalize-actions .primary{}
 .personalize-actions .text-button{font-size:13px;color:var(--muted,#9aa593)}
