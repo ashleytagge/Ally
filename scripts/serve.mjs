@@ -237,7 +237,7 @@ ALWAYS respond with valid JSON only — no markdown, no explanation, no extra te
 {
   "gaps": [
     {
-      "title": "3–5 word plain-English concern (e.g. 'Still tired on medication')",
+      "title": "3–5 word topic label drawn from the patient's actual data (e.g. 'Hydroxychloroquine & fatigue' or 'Joint pain management')",
       "why": "One short plain sentence, max 12 words, no jargon",
       "questions": [
         "Should we check my T3 for lingering fatigue?",
@@ -250,9 +250,10 @@ ALWAYS respond with valid JSON only — no markdown, no explanation, no extra te
 Rules:
 - Identify 3–5 gaps total. Quality over quantity.
 - Gaps must come directly from the patient's data — no generic advice
-- title: 3–6 words max. Plain language a patient would say out loud.
-  - Bad: "Palpitations" (symptom label) or "Cardiovascular manifestations of thyroid dysfunction" (jargon)
-  - Good: "Still tired on medication" or "Heart symptoms not explained"
+- title: 3–5 words max. A specific topic label — not a complaint or gap description. Use the patient's actual diagnosis name, medication name, or symptom name.
+  - Bad: "Still tired on medication" or "No treatment plan yet" (these describe gaps, not topics)
+  - Bad: "Palpitations" alone (too bare) or "Cardiovascular manifestations" (jargon)
+  - Good: "Hydroxychloroquine & fatigue", "Joint pain management", "Understanding your Lupus diagnosis"
 - why: One sentence, 12 words max, no medical jargon. What's wrong in plain English.
   - Bad: "Your levothyroxine therapy may require titration given persistent symptomatology."
   - Good: "Your medication isn't fully controlling your fatigue yet."
