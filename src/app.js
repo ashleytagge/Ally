@@ -168,10 +168,10 @@ function dashboard() {
 
   const askDoctorSection = `<section class="dash-ask-doctor" id="dash-ask">
     <div class="dash-ask-head"><h2>Ask your doctor about</h2></div>
-    ${askDoctorState === 'loading' ? `<div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p>Ally is preparing suggestions based on your care…</p></div>` : askDoctorState === 'done' && askDoctorResults ? renderAskGroups(askDoctorResults) : askDoctorState === 'error' ? `<div class="ask-error"><p>Couldn't generate suggestions right now. <button class="text-button" data-action="run-ask-doctor">Try again</button></p></div>` : `<div class="dash-ask-trigger"><p class="dash-ask-ready">Based on your diagnosis${hasData ? ', symptoms, and treatments' : ''}, Ally can suggest questions and topics to bring to your next appointment.</p><button class="primary" data-action="run-ask-doctor">${icon('activity')} Generate suggestions</button></div>`}
+    ${askDoctorState === 'loading' ? `<div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p>Ally is preparing suggestions based on your care…</p></div>` : askDoctorState === 'done' && askDoctorResults ? renderAskGroups(askDoctorResults) : askDoctorState === 'error' ? `<div class="ask-error"><p>Couldn't generate suggestions right now. <button class="text-button" data-action="run-ask-doctor">Try again</button></p></div>` : `<div class="dash-ask-trigger"><p class="dash-ask-ready">Based on your diagnosis${hasData ? ', symptoms, and treatments' : ''}, Ally can suggest questions and topics to bring to your next appointment.</p><button class="primary" data-action="check-ask-doctor">${icon('activity')} Generate suggestions</button></div>`}
   </section>`;
 
-  return `${prefStrip}<div class="dash-cards"><div class="dash-grid">${providersCard}${symptomsCard}</div>${treatmentsCard}</div>${askDoctorSection}`;
+  return `${prefStrip}${askDoctorSection}<div class="dash-cards" id="dash-cards"><div class="dash-grid">${providersCard}${symptomsCard}</div>${treatmentsCard}</div>`;
 }
 
 function providerCard(p, compact = false) {
@@ -629,7 +629,24 @@ document.addEventListener('click', event => {
     case 'clear-compare': comparison = []; render(); break;
     case 'clear-session': session = { profile: null, saved: [], savedSuggestions: [], appointments: [], tasks: [], myProviders: [], symptoms: [], treatments: [] }; comparison = []; askDoctorState = 'idle'; askDoctorResults = null; askDoctorError = null; persist(); dialog.close(); navigate('welcome'); break;
     case 'run-find-care': fetchAIForCondition(focusedCondition()); break;
-    case 'run-ask-doctor': askDoctorState = 'loading'; askDoctorResults = null; askDoctorError = null; render(); runAskDoctor(); break;
+    case 'check-ask-doctor': {
+        const hasDash = (session.symptoms||[]).length > 0 || (session.treatments||[]).length > 0 || (session.myProviders||[]).length > 0;
+        if (!hasDash) {
+          showDialog(`<div class="personalize-prompt">
+            <h2>Get more out of Ally ✦</h2>
+            <p>Your suggestions will be way more personal if you add your symptoms and treatments first.</p>
+            <div class="personalize-actions">
+              <button class="primary" data-action="personalize-dashboard">Add my info</button>
+              <button class="text-button" data-action="run-ask-doctor">Generate anyway</button>
+            </div>
+          </div>`);
+        } else {
+          askDoctorState = 'loading'; askDoctorResults = null; askDoctorError = null; render(); runAskDoctor();
+        }
+        break;
+      }
+      case 'personalize-dashboard': dialog.close(); navigate('dashboard'); requestAnimationFrame(() => { document.getElementById('dash-cards')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); break;
+      case 'run-ask-doctor': askDoctorState = 'loading'; askDoctorResults = null; askDoctorError = null; render(); runAskDoctor(); break;
     case 'add-provider': showAddProviderDialog(); break;
     case 'add-symptom': showAddSymptomDialog(); break;
     case 'add-treatment': showAddTreatmentDialog(); break;
