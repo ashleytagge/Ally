@@ -229,7 +229,7 @@ function providerResults() {
   if (aiS.error) {
     return `<div class="find-care-trigger"><p class="find-care-ready">Something went wrong finding providers. <button class="text-button" data-action="run-find-care">Try again</button></p></div>`;
   }
-  return `<div class="find-care-trigger">${icon('search')}<button class="primary" data-action="run-find-care">${icon('search')} Find care options</button></div>`;
+  return `<div class="find-care-trigger"><button class="primary" data-action="run-find-care">${icon('search')} Find care options</button></div>`;
 }
 function resourceCard(r) { return `<a class="resource-card" href="${r.url}" target="_blank" rel="noopener noreferrer"><span class="resource-icon">${icon('book')}</span><div><span class="eyebrow">${r.source}</span><h3>${r.title}</h3><p>${r.text}</p><small>Read at the source · opens a new tab</small></div>${icon('external')}</a>`; }
 function resourcePage() {
