@@ -723,7 +723,7 @@ document.addEventListener('click', event => {
   switch (target.dataset.action) {
     case 'close': dialog.close(); break;
     case 'walkthrough-start': dialog.close(); profileForm(); break;
-    case 'home': navigate(session.profile ? 'dashboard' : 'welcome'); break;
+    case 'home': navigate('welcome'); break;
     case 'demo': session.profile = { ...demoProfile }; persist(); navigate('dashboard'); break;
     case 'walkthrough': tourStart(); break;
     case 'onboard': profileForm(); break;
