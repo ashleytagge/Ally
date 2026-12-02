@@ -76,7 +76,7 @@ let toastTimeout;
 function toast(message) { const el = document.querySelector('#toast'); el.textContent = message; el.classList.add('visible'); clearTimeout(toastTimeout); toastTimeout = setTimeout(() => el.classList.remove('visible'), 4000); }
 function navigate(next) {
   view = next; filters = initialFilters(); render(); window.scrollTo(0, 0); document.querySelector('h1')?.focus();
-  // AI results are pre-fetched for all conditions on init
+  if (next === 'providers' && session.profile) fetchAIForCondition(focusedCondition());
 }
 async function fetchAIForCondition(cond) {
   if (!cond) return;
