@@ -150,19 +150,25 @@ http.createServer(async (req, res) => {
       const { city, state } = parseLocStr(locStr);
       const { specialty, query } = conditionToSearch(profile.condition);
 
-      // 1. Two Places searches in parallel: specialty + primary care
-      const [specialtyPlaces, primaryPlaces] = await Promise.all([
+      // 1. Two Places searches in parallel: specialty + primary care / family medicine
+      const [specialtyPlaces, primaryPlaces, familyPlaces] = await Promise.all([
         placesSearch(query, city, state),
         placesSearch('primary care internal medicine doctor', city, state),
+        placesSearch('family medicine general practice doctor', city, state),
       ]);
-      // Merge, deduplicate by place id, specialty results first
-      const seenIds = new Set();
-      const places = [];
-      for (const pl of [...specialtyPlaces, ...primaryPlaces]) {
-        if (!seenIds.has(pl.id)) { seenIds.add(pl.id); places.push(pl); }
+      if (!specialtyPlaces.length && !primaryPlaces.length && !familyPlaces.length) {
+        throw new Error(`No providers found for ${specialty} in ${city}, ${state}`);
       }
-      if (!places.length) throw new Error(`No providers found for ${specialty} in ${city}, ${state}`);
-      const cappedPlaces = places.slice(0, 15);
+      // Reserve 10 slots for specialty, 5 guaranteed slots for primary/family care
+      const specialtyCapped = specialtyPlaces.slice(0, 10);
+      const specialtyIdSet = new Set(specialtyCapped.map(p => p.id));
+      // Merge primary + family care, dedup against each other and specialty pool
+      const pcSeen = new Set(specialtyIdSet);
+      const pcPlaces = [];
+      for (const pl of [...primaryPlaces, ...familyPlaces]) {
+        if (!pcSeen.has(pl.id)) { pcSeen.add(pl.id); pcPlaces.push(pl); }
+      }
+      const cappedPlaces = [...specialtyCapped, ...pcPlaces.slice(0, 5)];
 
       // 2. Reference coordinates for distance calculation
       const ref = CITY_COORDS[city] || { lat: 40.7608, lng: -111.8910 };
