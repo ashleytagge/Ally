@@ -223,8 +223,15 @@ function providerResults() {
   }
   if (!session.profile) return '';
   if (view === 'saved') {
-    const list = findProviders({ ...session.profile, condition: focusedCondition() }, filters, session.saved);
-    return `<div class="results-toolbar"><p role="status"><strong>${list.length}</strong> saved provider${list.length === 1 ? '' : 's'}</p></div>${list.length ? `<div class="provider-grid">${list.map(p => providerCard(p)).join('')}</div>` : `<div class="empty">${icon('bookmark')}<h2>Your shortlist starts here.</h2><button class="secondary" data-action="find" style="margin-top:16px">Find care</button></div>`}`;
+    // Collect saved providers from both static and AI caches
+    const staticList = findProviders({ ...session.profile, condition: focusedCondition() }, {}, session.saved);
+    const staticIds = new Set(staticList.map(p => p.id));
+    const aiSaved = session.saved
+      .filter(id => !staticIds.has(id) && agentProviderCache[id])
+      .map(id => agentProviderCache[id]);
+    const list = [...staticList, ...aiSaved];
+    const hasFindCare = aiSaved.length === 0 && staticList.length === 0;
+    return `<div class="results-toolbar"><p role="status"><strong>${list.length}</strong> saved provider${list.length === 1 ? '' : 's'}</p></div>${list.length ? `<div class="provider-grid">${list.map(p => agentProviderCache[p.id] ? agentProviderCard(p) : providerCard(p)).join('')}</div>` : `<div class="empty">${icon('bookmark')}<h2>Your shortlist starts here.</h2><button class="secondary" data-action="find" style="margin-top:16px">Find care</button></div>`}`;
   }
   if (aiS.error) {
     return `<div class="find-care-trigger"><p class="find-care-ready">Something went wrong finding providers. <button class="text-button" data-action="run-find-care">Try again</button></p></div>`;
