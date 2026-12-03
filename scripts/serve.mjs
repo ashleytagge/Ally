@@ -296,6 +296,7 @@ http.createServer(async (req, res) => {
           scrapeText(npiSite),
         ]);
         const websiteUrl = places?.website || npiSite || null;
+        console.log('[Places]', orgName, '->', JSON.stringify(places));
         return { r, websiteUrl, siteText, places };
       }));
 
