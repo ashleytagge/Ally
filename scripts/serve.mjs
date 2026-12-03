@@ -19,24 +19,24 @@ const locationMap = {
 };
 
 // --- Agent 1 system prompt ---
-// --- Condition → NPI taxonomy mapping ---
+// --- Condition → NPI taxonomy mapping (primary + secondary for diversity) ---
 const CONDITION_TAXONOMY = [
-  { keys: ['hashimoto', 'hypothyroid', 'thyroid', 'graves', 'hyperthyroid'], tax: 'Endocrinology' },
-  { keys: ['lupus', 'sle'], tax: 'Rheumatology' },
-  { keys: ['rheumatoid arthritis', 'psoriatic arthritis', 'ankylosing spondylitis', 'sjogren', 'scleroderma', 'vasculitis', 'inflammatory arthritis'], tax: 'Rheumatology' },
-  { keys: ['multiple sclerosis', 'myasthenia gravis', 'neuromyelitis optica', 'transverse myelitis'], tax: 'Neurology' },
-  { keys: ['crohn', 'ulcerative colitis', 'inflammatory bowel', 'celiac', 'ibd'], tax: 'Gastroenterology' },
-  { keys: ['psoriasis', 'vitiligo', 'dermatomyositis', 'pemphigus'], tax: 'Dermatology' },
-  { keys: ["addison", 'type 1 diabetes', 'type i diabetes', 'autoimmune diabetes'], tax: 'Endocrinology' },
-  { keys: ['fibromyalgia', 'mixed connective tissue', 'antiphospholipid'], tax: 'Rheumatology' },
+  { keys: ['hashimoto', 'hypothyroid', 'thyroid', 'graves', 'hyperthyroid'], primary: 'Endocrinology', secondary: ['Internal Medicine'] },
+  { keys: ['lupus', 'sle'], primary: 'Rheumatology', secondary: ['Internal Medicine'] },
+  { keys: ['rheumatoid arthritis', 'psoriatic arthritis', 'ankylosing spondylitis', 'sjogren', 'scleroderma', 'vasculitis', 'inflammatory arthritis'], primary: 'Rheumatology', secondary: ['Internal Medicine'] },
+  { keys: ['multiple sclerosis', 'myasthenia gravis', 'neuromyelitis optica', 'transverse myelitis'], primary: 'Neurology', secondary: ['Internal Medicine'] },
+  { keys: ['crohn', 'ulcerative colitis', 'inflammatory bowel', 'celiac', 'ibd'], primary: 'Gastroenterology', secondary: ['Internal Medicine'] },
+  { keys: ['psoriasis', 'vitiligo', 'dermatomyositis', 'pemphigus'], primary: 'Dermatology', secondary: ['Rheumatology'] },
+  { keys: ["addison", 'type 1 diabetes', 'type i diabetes', 'autoimmune diabetes'], primary: 'Endocrinology', secondary: ['Internal Medicine'] },
+  { keys: ['fibromyalgia', 'mixed connective tissue', 'antiphospholipid'], primary: 'Rheumatology', secondary: ['Internal Medicine'] },
 ];
 
-function conditionToTaxonomy(condition) {
+function conditionToTaxonomies(condition) {
   const lower = (condition || '').toLowerCase();
-  for (const { keys, tax } of CONDITION_TAXONOMY) {
-    if (keys.some(k => lower.includes(k))) return tax;
+  for (const { keys, primary, secondary } of CONDITION_TAXONOMY) {
+    if (keys.some(k => lower.includes(k))) return [primary, ...secondary];
   }
-  return 'Internal Medicine';
+  return ['Internal Medicine', 'Family Medicine'];
 }
 
 function parseLocStr(str) {
@@ -66,15 +66,30 @@ function npiToSummaryLine(r) {
   return `NPI#${r.number} | "${name}" | ${tax} | ${street}, ${loc} | Phone: ${phone} | Fax: ${fax}`;
 }
 
-async function ddgWebsite(name, city, state) {
+// Search DuckDuckGo HTML results page — works for any clinic, not just famous ones
+async function ddgSearchWebsite(name, city, state) {
   try {
-    const q = encodeURIComponent(`${name} ${city} ${state}`);
-    const r = await fetch(`https://api.duckduckgo.com/?q=${q}&format=json&no_redirect=1&no_html=1&t=ally`, {
-      signal: AbortSignal.timeout(3000),
+    const q = encodeURIComponent(`"${name}" ${city} ${state}`);
+    const r = await fetch(`https://html.duckduckgo.com/html/?q=${q}`, {
+      signal: AbortSignal.timeout(5000),
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
     });
     if (!r.ok) return null;
-    const j = await r.json();
-    return j.AbstractURL || null;
+    const html = await r.text();
+    // result__url anchor contains the actual URL as href attribute
+    const urlHref = html.match(/class="result__url"[^>]*href="(https?:\/\/[^"]+)"/);
+    if (urlHref) return urlHref[1].split('?')[0];
+    // Fallback: uddg= parameter holds URL-encoded target URL
+    const uddg = html.match(/uddg=(https?[^&"]+)/);
+    if (uddg) {
+      const url = decodeURIComponent(uddg[1]);
+      if (/^https?:\/\//i.test(url)) return url.split('?')[0];
+    }
+    return null;
   } catch { return null; }
 }
 
@@ -96,6 +111,7 @@ async function scrapeText(url, ms = 4000) {
       .slice(0, 2500);
   } catch { return null; }
 }
+
 
 // --- Agent 2 system prompt ---
 // This prompt and endpoint are intentionally independent of Agent 1.
@@ -179,23 +195,26 @@ http.createServer(async (req, res) => {
 
       const locStr = locationMap[profile.location] || profile.location || 'Salt Lake City, UT';
       const { city, state } = parseLocStr(locStr);
-      const taxonomy = conditionToTaxonomy(profile.condition);
+      const taxonomies = conditionToTaxonomies(profile.condition);
 
-      // 1. Query NPI registry for real organizations
-      let npiResults = await npiQuery(city, state, taxonomy, 10).catch(() => []);
+      // 1. Query NPI for primary + secondary taxonomies in parallel, merge & deduplicate
+      const npiArrays = await Promise.all(
+        taxonomies.map(t => npiQuery(city, state, t, 10).catch(() => []))
+      );
       const seen = new Set();
-      npiResults = npiResults
-        .filter(r => { const ok = !seen.has(r.number); seen.add(r.number); return ok; })
-        .slice(0, 10);
-      if (npiResults.length === 0) {
-        npiResults = (await npiQuery(city, state, 'Internal Medicine', 10).catch(() => [])).slice(0, 10);
+      let npiResults = [];
+      for (const arr of npiArrays) {
+        for (const r of arr) {
+          if (!seen.has(r.number)) { seen.add(r.number); npiResults.push(r); }
+        }
       }
-      if (npiResults.length === 0) throw new Error(`No providers found for ${taxonomy} in ${city}, ${state}`);
+      npiResults = npiResults.slice(0, 10);
+      if (npiResults.length === 0) throw new Error(`No providers found for ${taxonomies[0]} in ${city}, ${state}`);
 
-      // 2. DuckDuckGo website lookup + scrape — parallel per provider
+      // 2. For each clinic: search DuckDuckGo HTML for real website, then scrape — all parallel
       const enriched = await Promise.all(npiResults.map(async r => {
         const orgName = r.basic?.organization_name || '';
-        const websiteUrl = await ddgWebsite(orgName, city, state);
+        const websiteUrl = await ddgSearchWebsite(orgName, city, state);
         const siteText = await scrapeText(websiteUrl);
         return { r, websiteUrl, siteText };
       }));
@@ -204,36 +223,37 @@ http.createServer(async (req, res) => {
       const providerContext = enriched.map(({ r, websiteUrl, siteText }) => {
         const base = npiToSummaryLine(r);
         const urlPart = websiteUrl ? `\n  Website: ${websiteUrl}` : '';
-        const textPart = siteText ? `\n  Website content: "${siteText}"` : '';
+        const textPart = siteText ? `\n  Website content (extract hours/doctors/insurance/booking from this): "${siteText}"` : '';
         return base + urlPart + textPart;
       }).join('\n\n');
 
-      const FIND_CARE_SYSTEM = `You are Ally's Find Care agent. You have REAL, VERIFIED data from the US NPI Registry. Format these into Ally's provider objects, using NPI data as ground truth.
+      const FIND_CARE_SYSTEM = `You are Ally's Find Care agent. You have REAL, VERIFIED data from the US NPI Registry plus scraped website content. Format these into Ally's provider objects.
 
-CRITICAL RULES:
-- id: "npi-{NPI_number}" (e.g. "npi-1234567890")
+RULES — NPI is ground truth for identity; website content is ground truth for details:
+- id: "npi-{NPI_number}"
 - name: Copy organization name EXACTLY from NPI data
 - address: Copy EXACTLY from NPI data
-- phone: Copy EXACTLY from NPI data
-- fax: Copy from NPI data or null
-- specialty: Expand the taxonomy description (e.g. "Gastroenterology", "Rheumatology")
+- phone: Use phone from website content if present (often more complete); otherwise copy from NPI
+- fax: Copy from NPI or null
+- specialty: Expand the taxonomy (e.g. "Endocrinology", "Rheumatology & Autoimmune")
 - type: "clinic" for multi-provider groups, "specialist" for single-specialty, "functional" for integrative/holistic, "support" for support groups
-- hours: Extract from website content ONLY if clearly stated there; otherwise null
+- hours: Extract from website content ONLY if clearly stated; otherwise null
 - distanceMiles: Estimate from city center
-- insurance: status = "verify" for all; note = "Call to verify network status before your visit"
-- providers: Extract individual doctors from website content if clearly listed; otherwise []
+- insurance: If website mentions accepted insurance plans, include in note; status always = "verify"
+- providers: Extract individual doctor names and roles from website content ONLY — do NOT invent names. If the website lists no doctors, return []
 - website: Use the website URL provided if present; otherwise null
 - rating: null — never invent ratings
-- languages: ["English"] unless website content says otherwise
-- bookingNote: Extract booking specifics from website content if present; otherwise "Call to schedule"
-- meta.summary: Warm 1–2 sentences as Ally ("I found…"), noting these are verified real providers
+- languages: Extract from website if mentioned; otherwise ["English"]
+- bookingNote: Extract from website if present (e.g. "New patients welcome", "Requires referral"); otherwise "Call to schedule"
+- email: Extract from website if present; otherwise null
+- meta.summary: Warm 1–2 sentences as Ally ("I found…"), noting results are verified providers from NPI Registry
 
 Sort by distanceMiles ascending. Include ALL providers from the NPI data provided.
 
 ALWAYS respond with valid JSON only — no markdown, no explanation:
-{"providers":[{"id":"npi-...","name":"...","specialty":"...","type":"clinic","address":"...","phone":"...","fax":null,"hours":null,"distanceMiles":0.0,"insurance":{"status":"verify","note":"Call to verify network status before your visit"},"providers":[],"languages":["English"],"rating":null,"website":null,"bookingNote":"Call to schedule"}],"meta":{"condition":"...","insurance":"...","location":"...","summary":"..."}}`;
+{"providers":[{"id":"npi-...","name":"...","specialty":"...","type":"clinic","address":"...","phone":"...","fax":null,"email":null,"hours":null,"distanceMiles":0.0,"insurance":{"status":"verify","note":"Call to verify network status"},"providers":[],"languages":["English"],"rating":null,"website":null,"bookingNote":"Call to schedule"}],"meta":{"condition":"...","insurance":"...","location":"...","summary":"..."}}`;
 
-      const userMsg = `Patient profile:\n- Condition: ${profile.condition || 'autoimmune condition'}\n- Insurance: ${profile.insurance || 'unknown'}\n- Location: ${locStr}\n\nVERIFIED NPI Registry providers (name/address/phone are ground truth — copy exactly):\n${providerContext}`;
+      const userMsg = `Patient profile:\n- Condition: ${profile.condition || 'autoimmune condition'}\n- Insurance: ${profile.insurance || 'unknown'}\n- Location: ${locStr}\n\nVERIFIED NPI Registry providers (copy name/address exactly; extract all details from website content):\n${providerContext}`;
 
       const result = await callAnthropic(FIND_CARE_SYSTEM, userMsg);
       result.meta = { condition: profile.condition, insurance: profile.insurance, location: locStr, ...result.meta };
