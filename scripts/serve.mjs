@@ -239,7 +239,10 @@ RULES — NPI is ground truth for identity; website content is ground truth for 
 - type: "clinic" for multi-provider groups, "specialist" for single-specialty, "functional" for integrative/holistic, "support" for support groups
 - hours: Extract from website content ONLY if clearly stated; otherwise null
 - distanceMiles: Estimate from city center
-- insurance: If website mentions accepted insurance plans, include in note; status always = "verify"
+- insurance: Determine status by checking website content against the patient's insurance:
+  * If the patient's insurer name appears in the website content (fuzzy match — "Blue Cross", "BCBS", "BlueCross Blue Shield" all match "Blue Cross Blue Shield"; "United", "UHC", "UnitedHealthcare" all match "United"; etc.) → status = "in_network", note = "Listed on provider website · Call to confirm your specific plan is covered"
+  * If the website clearly lists accepted insurance plans but the patient's insurer is NOT among them → status = "out_of_network", note = "Not found in provider's listed plans · Call to confirm before booking"
+  * If the website has no insurance information at all → status = "verify", note = "No insurance info on website · Call to verify network status"
 - providers: Extract individual doctor names and roles from website content ONLY — do NOT invent names. If the website lists no doctors, return []
 - website: Use the website URL provided if present; otherwise null
 - rating: null — never invent ratings
