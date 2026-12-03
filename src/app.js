@@ -611,6 +611,18 @@ function agentProviderCard(p, compact = false) {
   const palette = ['teal', 'sage', 'rose', 'warm', 'slate'];
   const colorClass = palette[p.id.split('').reduce((a, c) => (a + c.charCodeAt(0)) & 0xff, 0) % palette.length];
   const saved = session.saved.includes(p.id);
+  // City, state from address ("Street, City, ST ZIP")
+  const cityState = (() => {
+    if (!p.address) return '';
+    const parts = p.address.split(',');
+    if (parts.length >= 3) {
+      const city = parts[parts.length - 2]?.trim();
+      const stZip = parts[parts.length - 1]?.trim().split(/\s+/);
+      const st = stZip?.[0];
+      return city && st ? `${city}, ${st}` : '';
+    }
+    return '';
+  })();
   // Rating badge: green ≥3.5, yellow <3.5, hidden if no rating
   const ratingBadge = p.rating != null
     ? `<span class="network ${p.rating >= 3.5 ? 'match' : 'verify'}">★ ${p.rating}${p.reviewCount ? ` (${p.reviewCount})` : ''}</span>`
@@ -630,7 +642,7 @@ function agentProviderCard(p, compact = false) {
     </div>
     <div class="provider-facts">
       ${ratingBadge}
-      <span>${icon('pin')} ~${p.distanceMiles} mi</span>
+      <span>${icon('pin')} ~${p.distanceMiles} mi${cityState ? ` · ${cityState}` : ''}</span>
       ${p.hours ? `<span>${icon('clock')} ${escape(p.hours.split(/[,;]/)[0])}</span>` : ''}
     </div>
     ${!compact && p.providers && p.providers.length ? `<p class="why">Providers: ${p.providers.slice(0, 3).map(pr => escape(pr.name)).join(' · ')}</p>` : ''}
