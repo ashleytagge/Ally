@@ -221,7 +221,8 @@ function savedSuggestionsPage() {
   return `${pageHeading('', 'Saved questions', '', `<label class="saved-suggestion-filter">Diagnosis<select data-filter="diagnosis"><option value="all" ${diagnosisFilter === 'all' ? 'selected' : ''}>All diagnoses</option>${conds.map(c => `<option value="${escape(c)}" ${diagnosisFilter === c ? 'selected' : ''}>${escape(c)}</option>`).join('')}</select></label>`)}${visible.length ? `<div class="saved-suggestion-grid">${visible.map(s => `<article class="care-gap-card"><div><span class="gap-label">${escape(s.diagnosis || 'Your care')}</span><strong>${escape(s.title)}</strong><p>${escape(s.detail)}</p><blockquote>${escape(s.question)}</blockquote></div><button class="text-button" data-unsave-suggestion="${escape(s.id)}">${icon('close')} Remove</button></article>`).join('')}</div>` : `<div class="empty">${icon('leaf')}<h2>No saved questions yet.</h2><button class="secondary" data-action="go-generate-questions">Generate questions</button></div>`}`;
 }
 function providerResults() {
-  const aiS = getAIState();
+  const activeDiag = (view !== 'saved' && filters.diagnosis !== 'all') ? filters.diagnosis : null;
+  const aiS = getAIState(activeDiag || undefined);
   if (view !== 'saved' && aiS.loading) {
     return '<div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p>Ally is finding care options for you…</p></div>';
   }
@@ -231,7 +232,6 @@ function providerResults() {
     if (filters.inNetwork) list = list.filter(p => p.insurance?.status === 'in_network');
     if (filters.distance !== 'any') list = list.filter(p => (p.distanceMiles || 0) <= Number(filters.distance));
     if (filters.rating !== 'any') list = list.filter(p => (p.rating || 0) >= Number(filters.rating));
-    if (filters.diagnosis !== 'all') list = list.filter(p => `${p.specialty || ''}`.toLowerCase().includes(filters.diagnosis.toLowerCase().split(' ')[0]) || p.specialties?.includes?.(filters.diagnosis));
     return `<div class="results-toolbar"><p role="status"><strong>${list.length}</strong> provider${list.length === 1 ? '' : 's'} found <span>· ${escape(locations[session.profile.location]?.label || session.profile.location)}</span></p></div>${list.length ? `<div class="provider-grid">${list.map(p => agentProviderCard(p)).join('')}</div>` : `<div class="empty">${icon('search')}<h2>No providers found.</h2><p>Try adjusting your preferences.</p></div>`}<p class="small muted" style="margin-top:1.5rem;text-align:center">Providers sourced from NPI Registry · Always call to confirm insurance, availability, and details before booking.</p>`;
   }
   if (!session.profile) return '';
@@ -831,7 +831,7 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('change', event => {
   const el = event.target;
-  if (el.dataset.filter) { filters[el.dataset.filter] = el.type === 'checkbox' ? el.checked : el.value; document.querySelector('#provider-results').innerHTML = providerResults(); }
+  if (el.dataset.filter) { filters[el.dataset.filter] = el.type === 'checkbox' ? el.checked : el.value; if (el.dataset.filter === 'diagnosis' && el.value !== 'all') fetchAIForCondition(el.value); document.querySelector('#provider-results').innerHTML = providerResults(); }
   if (el.dataset.compare) {
     if (el.checked && comparison.length === 3) { el.checked = false; toast('Compare up to three providers. Uncheck one to choose another.'); return; }
     comparison = el.checked ? [...comparison, el.dataset.compare] : comparison.filter(id => id !== el.dataset.compare);
