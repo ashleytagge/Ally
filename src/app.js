@@ -87,6 +87,7 @@ async function fetchAIForCondition(cond) {
   try {
     const results = await askAlly({ ...session.profile, condition: cond });
     aiCache[cond] = { results, loading: false, error: null };
+    updateSearchSuggestions(results?.providers || []);
   } catch (err) {
     aiCache[cond] = { results: null, loading: false, error: err.message };
     console.error('Agent 1:', err);
@@ -193,10 +194,34 @@ function providerCard(p, compact = false) {
   const saved = session.saved.includes(p.id);
   return `<article class="provider-card ${compact ? 'compact' : ''}"><div class="provider-top"><div class="avatar ${p.color}">${p.initials}</div><div class="provider-name"><h3>Dr. ${p.name}</h3><p>${p.specialty} <span>· Sample provider</span></p></div><button class="icon-button save ${saved ? 'is-saved' : ''}" data-save="${p.id}" aria-label="${saved ? 'Unsave' : 'Save'} Dr. ${p.name}" aria-pressed="${saved}">${icon('bookmark')}</button></div><div class="provider-facts">${p.rating ? `<span class="rating">★ ${p.rating}${p.reviewCount ? ` (${p.reviewCount})` : ''}</span>` : ''}<span class="network ${networkLabel(p, session.profile) === 'Sample plan match' ? 'match' : ''}">${icon('check')} ${networkLabel(p, session.profile)}</span><span>${icon('pin')} ${distance(p, session.profile)} mi · sample</span><span>${icon('clock')} ${p.days} days · sample</span></div>${!compact ? `<div class="provider-review"><strong>Most helpful review</strong><p>“${escape(p.reviews?.[0]?.text || 'Clear communication and time for questions.') }”</p></div>` : ''}<div class="provider-bottom"><label class="compare-check"><input type="checkbox" data-compare="${p.id}" ${comparison.includes(p.id) ? 'checked' : ''}> Compare</label><button class="text-button" data-provider="${p.id}">View profile ${icon('arrow')}</button></div></article>`;
 }
+function updateSearchSuggestions(providers) {
+  const dl = document.getElementById('provider-search-suggestions');
+  if (!dl || !Array.isArray(providers)) return;
+  const seen = new Set();
+  const options = [];
+  for (const p of providers) {
+    // Add specialty (e.g. "Endocrinology & Thyroid")
+    if (p.specialty && !seen.has(p.specialty)) {
+      seen.add(p.specialty);
+      options.push(p.specialty);
+    }
+    // Add individual doctor names from sub-providers list
+    if (Array.isArray(p.providers)) {
+      for (const pr of p.providers) {
+        const name = pr.name || pr;
+        if (name && !seen.has(name)) { seen.add(name); options.push(name); }
+      }
+    }
+    // Add clinic name itself
+    if (p.name && !seen.has(p.name)) { seen.add(p.name); options.push(p.name); }
+  }
+  dl.innerHTML = options.map(o => `<option value="${o.replace(/"/g, '&quot;')}">`).join('');
+}
+
 function filterControls() {
   const userConds = Array.isArray(session.profile?.conditions) ? session.profile.conditions : [session.profile?.condition].filter(Boolean);
   const diagnosisOptions = [`<option value="all" ${filters.diagnosis === 'all' ? 'selected' : ''}>All diagnoses</option>`, ...userConds.map(c => `<option value="${escape(c)}" ${filters.diagnosis === c ? 'selected' : ''}>${escape(c)}</option>`)];
-  return `<div class="filter-panel"><div class="search-field">${icon('search')}<input type="search" id="provider-search" list="provider-search-suggestions" aria-label="Search providers by name or specialty" placeholder="Try “Endocrinology” or a doctor name" value="${escape(filters.query)}"></div><datalist id="provider-search-suggestions"><option value="Rheumatology"><option value="Endocrinology"><option value="Gastroenterology"><option value="Neurology"><option value="Dermatology"><option value="Immunology"><option value="Hematology"><option value="Nephrology"><option value="Pulmonology"><option value="Cardiology"><option value="Primary care"><option value="Gynecology"><option value="Ophthalmology"><option value="Orthopedics"><option value="Psychiatry"></datalist><div class="filter-row"><label>Diagnosis<select data-filter="diagnosis">${diagnosisOptions.join('')}</select></label><label>Distance<select data-filter="distance"><option value="any" ${filters.distance === 'any' ? 'selected' : ''}>Any radius</option><option value="5" ${filters.distance === '5' ? 'selected' : ''}>Within 5 miles</option><option value="10" ${filters.distance === '10' ? 'selected' : ''}>Within 10 miles</option><option value="25" ${filters.distance === '25' ? 'selected' : ''}>Within 25 miles</option></select></label><label>Rating<select data-filter="rating"><option value="any" ${filters.rating === 'any' ? 'selected' : ''}>Any rating</option><option value="3" ${filters.rating === '3' ? 'selected' : ''}>3 stars and up</option><option value="4" ${filters.rating === '4' ? 'selected' : ''}>4 stars and up</option><option value="4.5" ${filters.rating === '4.5' ? 'selected' : ''}>4.5 stars and up</option></select></label></div></div>`;
+  return `<div class="filter-panel"><div class="search-field">${icon('search')}<input type="search" id="provider-search" list="provider-search-suggestions" aria-label="Search providers by name or specialty" placeholder="Search by specialty or provider name…" value="${escape(filters.query)}"></div><datalist id="provider-search-suggestions"></datalist><div class="filter-row"><label>Diagnosis<select data-filter="diagnosis">${diagnosisOptions.join('')}</select></label><label>Distance<select data-filter="distance"><option value="any" ${filters.distance === 'any' ? 'selected' : ''}>Any radius</option><option value="5" ${filters.distance === '5' ? 'selected' : ''}>Within 5 miles</option><option value="10" ${filters.distance === '10' ? 'selected' : ''}>Within 10 miles</option><option value="25" ${filters.distance === '25' ? 'selected' : ''}>Within 25 miles</option></select></label><label>Rating<select data-filter="rating"><option value="any" ${filters.rating === 'any' ? 'selected' : ''}>Any rating</option><option value="3" ${filters.rating === '3' ? 'selected' : ''}>3 stars and up</option><option value="4" ${filters.rating === '4' ? 'selected' : ''}>4 stars and up</option><option value="4.5" ${filters.rating === '4.5' ? 'selected' : ''}>4.5 stars and up</option></select></label></div></div>`;
 }
 function directory() {
   const saved = view === 'saved';
