@@ -678,7 +678,7 @@ function showAgentProvider(id) {
     </div>
     ${p.address ? `<p>${escape(p.address)}</p>` : ''}
     <dl class="detail-facts">
-      <div><dt>Insurance</dt><dd><small>${escape(p.insurance.note || 'Call to verify network status')}</small></dd></div>
+      <div><dt>Insurance</dt><dd><small>${escape(p.insurance.note || 'You'll need to call to verify this provider is in your network')}</small></dd></div>
       <div><dt>Distance</dt><dd>~${p.distanceMiles} miles</dd></div>
       ${p.phone ? `<div><dt>Phone</dt><dd>${escape(p.phone)}</dd></div>` : ''}
       ${p.hours ? `<div><dt>Hours</dt><dd>${escape(p.hours)}</dd></div>` : ''}

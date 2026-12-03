@@ -218,7 +218,7 @@ RULES — Places data is ground truth for all factual fields:
 - insurance: Determine status by checking website content against the patient's insurance:
   * If the patient's insurer name appears in the website content (fuzzy match) → status = "in_network", note = "Listed on provider website · Call to confirm your specific plan"
   * If the website lists insurers but patient's is NOT among them → status = "out_of_network", note = "Not found in provider's listed plans · Call to confirm before booking"
-  * If no insurance info on website → status = "verify", note = "Call to verify network status"
+  * If no insurance info on website → status = "verify", note = "You'll need to call to verify this provider is in your network"
 - providers: Extract individual doctor names and roles from website content ONLY — do NOT invent names. Return [] if none found.
 - bookingUrl: If website content has a direct booking link (Zocdoc, MyChart, Healow, "book online", "schedule online"), extract the full URL; otherwise null
 - bookingNote: "Book online" if bookingUrl found, otherwise "Call to schedule"
@@ -229,7 +229,7 @@ RULES — Places data is ground truth for all factual fields:
 Sort by distanceMiles ascending. Include ALL providers from the data provided.
 
 ALWAYS respond with valid JSON only — no markdown, no explanation:
-{"providers":[{"id":"ChIJ...","name":"...","specialty":"...","type":"clinic","address":"...","phone":"...","fax":null,"email":null,"hours":null,"distanceMiles":0.0,"insurance":{"status":"verify","note":"Call to verify network status"},"providers":[],"languages":["English"],"rating":null,"reviewCount":null,"website":null,"bookingUrl":null,"bookingNote":"Call to schedule"}],"meta":{"condition":"...","insurance":"...","location":"...","summary":"..."}}`;
+{"providers":[{"id":"ChIJ...","name":"...","specialty":"...","type":"clinic","address":"...","phone":"...","fax":null,"email":null,"hours":null,"distanceMiles":0.0,"insurance":{"status":"verify","note":"You'll need to call to verify this provider is in your network"},"providers":[],"languages":["English"],"rating":null,"reviewCount":null,"website":null,"bookingUrl":null,"bookingNote":"Call to schedule"}],"meta":{"condition":"...","insurance":"...","location":"...","summary":"..."}}`;
 
       const userMsg = `Patient profile:\n- Condition: ${profile.condition || 'autoimmune condition'}\n- Insurance: ${profile.insurance || 'unknown'}\n- Location: ${locStr}\n\nGoogle Places providers:\n${providerContext}`;
 
