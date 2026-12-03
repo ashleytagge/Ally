@@ -611,15 +611,14 @@ function agentProviderCard(p, compact = false) {
   const palette = ['teal', 'sage', 'rose', 'warm', 'slate'];
   const colorClass = palette[p.id.split('').reduce((a, c) => (a + c.charCodeAt(0)) & 0xff, 0) % palette.length];
   const saved = session.saved.includes(p.id);
-  // City, state from address ("Street, City, ST ZIP")
+  // City, state from Google address ("Street, City, ST ZIP, Country")
+  // Find the "ST NNNNN" part then take the city before it
   const cityState = (() => {
     if (!p.address) return '';
-    const parts = p.address.split(',');
-    if (parts.length >= 3) {
-      const city = parts[parts.length - 2]?.trim();
-      const stZip = parts[parts.length - 1]?.trim().split(/\s+/);
-      const st = stZip?.[0];
-      return city && st ? `${city}, ${st}` : '';
+    const parts = p.address.split(',').map(s => s.trim());
+    for (let i = parts.length - 1; i >= 1; i--) {
+      const m = parts[i].match(/^([A-Z]{2})\s+\d{5}/);
+      if (m) return `${parts[i - 1]}, ${m[1]}`;
     }
     return '';
   })();

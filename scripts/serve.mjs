@@ -13,9 +13,12 @@ const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascrip
 
 // --- Location map ---
 const locationMap = {
-  slc: 'Salt Lake City, UT',
-  denver: 'Denver, CO',
-  phoenix: 'Phoenix, AZ',
+  slc:      'Salt Lake City, UT',
+  provo:    'Provo, UT',
+  ogden:    'Ogden, UT',
+  stgeorge: 'St. George, UT',
+  denver:   'Denver, CO',
+  phoenix:  'Phoenix, AZ',
 };
 
 // --- Agent 1 system prompt ---
@@ -47,6 +50,9 @@ function parseLocStr(str) {
 // City reference coordinates for distance calculation
 const CITY_COORDS = {
   'Salt Lake City': { lat: 40.7608, lng: -111.8910 },
+  'Provo':          { lat: 40.2338, lng: -111.6585 },
+  'Ogden':          { lat: 41.2230, lng: -111.9738 },
+  'St. George':     { lat: 37.0965, lng: -113.5684 },
   'Denver':         { lat: 39.7392, lng: -104.9903 },
   'Phoenix':        { lat: 33.4484, lng: -112.0740 },
 };
