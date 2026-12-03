@@ -150,8 +150,17 @@ http.createServer(async (req, res) => {
       const { city, state } = parseLocStr(locStr);
       const { specialty, query } = conditionToSearch(profile.condition);
 
-      // 1. One Places Text Search gets all providers with full details
-      const places = await placesSearch(query, city, state);
+      // 1. Two Places searches in parallel: specialty + primary care
+      const [specialtyPlaces, primaryPlaces] = await Promise.all([
+        placesSearch(query, city, state),
+        placesSearch('primary care internal medicine doctor', city, state),
+      ]);
+      // Merge, deduplicate by place id, specialty results first
+      const seenIds = new Set();
+      const places = [];
+      for (const pl of [...specialtyPlaces, ...primaryPlaces]) {
+        if (!seenIds.has(pl.id)) { seenIds.add(pl.id); places.push(pl); }
+      }
       if (!places.length) throw new Error(`No providers found for ${specialty} in ${city}, ${state}`);
 
       // 2. Reference coordinates for distance calculation
