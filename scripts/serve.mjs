@@ -66,31 +66,54 @@ function npiToSummaryLine(r) {
   return `NPI#${r.number} | "${name}" | ${tax} | ${street}, ${loc} | Phone: ${phone} | Fax: ${fax}`;
 }
 
-// Search DuckDuckGo HTML results page — works for any clinic, not just famous ones
+// Extract website directly from NPI endpoints field (most reliable — no scraping)
+function npiWebsite(r) {
+  for (const ep of (r.endpoints || [])) {
+    const url = ep.endpoint || '';
+    if (/^https?:\/\//i.test(url)) return url.split('?')[0];
+  }
+  return null;
+}
+
+// Search DuckDuckGo HTML results page — fallback when NPI has no website
 async function ddgSearchWebsite(name, city, state) {
-  try {
-    const q = encodeURIComponent(`"${name}" ${city} ${state}`);
-    const r = await fetch(`https://html.duckduckgo.com/html/?q=${q}`, {
-      signal: AbortSignal.timeout(5000),
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.9',
-      },
-    });
-    if (!r.ok) return null;
-    const html = await r.text();
-    // result__url anchor contains the actual URL as href attribute
-    const urlHref = html.match(/class="result__url"[^>]*href="(https?:\/\/[^"]+)"/);
-    if (urlHref) return urlHref[1].split('?')[0];
-    // Fallback: uddg= parameter holds URL-encoded target URL
-    const uddg = html.match(/uddg=(https?[^&"]+)/);
-    if (uddg) {
-      const url = decodeURIComponent(uddg[1]);
-      if (/^https?:\/\//i.test(url)) return url.split('?')[0];
-    }
-    return null;
-  } catch { return null; }
+  // Try two query strategies: quoted exact name, then unquoted
+  const queries = [
+    `"${name}" ${city} ${state} official site`,
+    `${name} ${city} ${state} healthcare`,
+  ];
+  for (const query of queries) {
+    try {
+      const q = encodeURIComponent(query);
+      const r = await fetch(`https://html.duckduckgo.com/html/?q=${q}`, {
+        signal: AbortSignal.timeout(6000),
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'Accept-Language': 'en-US,en;q=0.9',
+          'Accept-Encoding': 'gzip, deflate, br',
+          'DNT': '1',
+        },
+      });
+      if (!r.ok) continue;
+      const html = await r.text();
+      // Multiple patterns for DDG HTML result URLs
+      const patterns = [
+        /uddg=(https?[^&"\s]+)/,
+        /href="(https?:\/\/(?!duckduckgo\.com)[^"]+)"[^>]*class="[^"]*result/,
+        /class="[^"]*result[^"]*"[^>]*href="(https?:\/\/(?!duckduckgo\.com)[^"]+)"/,
+        /<a[^>]+href="(https?:\/\/(?!duckduckgo\.com)[^"?]+)/,
+      ];
+      for (const pat of patterns) {
+        const m = html.match(pat);
+        if (m) {
+          const url = pat.source.includes('uddg') ? decodeURIComponent(m[1]) : m[1];
+          if (/^https?:\/\//i.test(url) && !url.includes('duckduckgo')) return url.split('?')[0];
+        }
+      }
+    } catch { continue; }
+  }
+  return null;
 }
 
 async function scrapeText(url, ms = 4000) {
@@ -211,10 +234,11 @@ http.createServer(async (req, res) => {
       npiResults = npiResults.slice(0, 10);
       if (npiResults.length === 0) throw new Error(`No providers found for ${taxonomies[0]} in ${city}, ${state}`);
 
-      // 2. For each clinic: search DuckDuckGo HTML for real website, then scrape — all parallel
+      // 2. For each clinic: NPI endpoints first, then DDG search, then scrape — all parallel
       const enriched = await Promise.all(npiResults.map(async r => {
         const orgName = r.basic?.organization_name || '';
-        const websiteUrl = await ddgSearchWebsite(orgName, city, state);
+        const npiSite = npiWebsite(r);
+        const websiteUrl = npiSite || await ddgSearchWebsite(orgName, city, state);
         const siteText = await scrapeText(websiteUrl);
         return { r, websiteUrl, siteText };
       }));
