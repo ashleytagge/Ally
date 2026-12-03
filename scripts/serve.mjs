@@ -136,38 +136,57 @@ async function scrapeText(url, ms = 4000) {
 }
 
 
-// Google Places API — gets website, phone, hours, rating for a provider
+// Google Places API (New) — gets website, phone, hours, rating for a provider
 async function googlePlacesEnrich(name, city, state) {
   const apiKey = process.env.GOOGLE_PLACES_KEY;
   if (!apiKey) return null;
   try {
-    const q = encodeURIComponent(`${name} ${city} ${state}`);
-    const searchRes = await fetch(
-      `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${q}&key=${apiKey}`,
-      { signal: AbortSignal.timeout(6000) }
-    );
-    if (!searchRes.ok) return null;
+    // Step 1: Text Search (New API)
+    const searchRes = await fetch('https://places.googleapis.com/v1/places:searchText', {
+      method: 'POST',
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask': 'places.id,places.rating,places.userRatingCount',
+      },
+      body: JSON.stringify({ textQuery: `${name} ${city} ${state}`, maxResultCount: 1 }),
+    });
+    if (!searchRes.ok) {
+      console.error('[Places] Text Search failed:', searchRes.status, await searchRes.text());
+      return null;
+    }
     const searchData = await searchRes.json();
-    if (!searchData.results?.length) return null;
-    const place = searchData.results[0];
-    const placeId = place.place_id;
+    if (!searchData.places?.length) return null;
+    const place = searchData.places[0];
+    const placeId = place.id;
     const rating = place.rating ?? null;
-    const reviewCount = place.user_ratings_total ?? null;
-    const fields = 'website,formatted_phone_number,opening_hours';
-    const detailRes = await fetch(
-      `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=${fields}&key=${apiKey}`,
-      { signal: AbortSignal.timeout(6000) }
-    );
-    if (!detailRes.ok) return { rating, reviewCount };
-    const detail = (await detailRes.json()).result || {};
+    const reviewCount = place.userRatingCount ?? null;
+
+    // Step 2: Place Details (New API)
+    const detailRes = await fetch(`https://places.googleapis.com/v1/places/${placeId}`, {
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask': 'websiteUri,nationalPhoneNumber,regularOpeningHours',
+      },
+    });
+    if (!detailRes.ok) {
+      console.error('[Places] Details failed:', detailRes.status);
+      return { rating, reviewCount };
+    }
+    const detail = await detailRes.json();
     return {
-      website: detail.website || null,
-      phone: detail.formatted_phone_number || null,
-      hours: detail.opening_hours?.weekday_text?.join(' | ') || null,
+      website: detail.websiteUri || null,
+      phone: detail.nationalPhoneNumber || null,
+      hours: detail.regularOpeningHours?.weekdayDescriptions?.join(' | ') || null,
       rating,
       reviewCount,
     };
-  } catch { return null; }
+  } catch (e) {
+    console.error('[Places] Error:', e.message);
+    return null;
+  }
 }
 
 // --- Agent 2 system prompt ---
