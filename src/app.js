@@ -607,7 +607,7 @@ async function showFindAidDialog(treatmentName) {
 function agentProviderCard(p, compact = false) {
   agentProviderCache[p.id] = p;
   const statusClass = { in_network: 'match', verify: 'verify', out_of_network: 'out', unknown: '' }[p.insurance.status] || '';
-  const statusLabel = { in_network: '✔ In network', verify: 'Call to verify', out_of_network: 'Out of network', unknown: 'Coverage unknown' }[p.insurance.status] || 'Unknown';
+  const statusLabel = { in_network: 'In network', verify: 'Call to verify', out_of_network: 'Out of network', unknown: 'Coverage unknown' }[p.insurance.status] || 'Unknown';
   const words = p.name.trim().split(/\s+/);
   const initials = (words[0][0] + (words[words.length - 1][0] || '')).toUpperCase();
   const palette = ['teal', 'sage', 'rose', 'warm', 'slate'];
