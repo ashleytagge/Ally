@@ -226,7 +226,7 @@ RULES — Places data is ground truth for all factual fields:
 - languages: Extract from website if mentioned; otherwise ["English"]
 - meta.summary: Warm 1–2 sentences as Ally, noting results come from Google
 
-Sort by distanceMiles ascending. Include ALL providers from the data provided.
+Include ALL providers from the data provided.
 
 ALWAYS respond with valid JSON only — no markdown, no explanation:
 {"providers":[{"id":"ChIJ...","name":"...","specialty":"...","type":"clinic","address":"...","phone":"...","fax":null,"email":null,"hours":null,"distanceMiles":0.0,"insurance":{"status":"verify","note":"Call to verify coverage"},"providers":[],"languages":["English"],"rating":null,"reviewCount":null,"website":null,"bookingUrl":null,"bookingNote":"Call to schedule"}],"meta":{"condition":"...","insurance":"...","location":"...","summary":"..."}}`;
@@ -256,6 +256,11 @@ ALWAYS respond with valid JSON only — no markdown, no explanation:
             placeId: pl.id || null,
           };
         });
+      }
+
+      // Sort by rating high → low; unrated providers go to the bottom
+      if (Array.isArray(result.providers)) {
+        result.providers.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
       }
 
       result.meta = { condition: profile.condition, insurance: profile.insurance, location: locStr, ...result.meta };
