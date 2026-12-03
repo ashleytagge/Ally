@@ -1,5 +1,5 @@
 import { providers, conditions, insurers, locations } from './data.js';
-export const initialFilters = () => ({ query: '', inNetwork: false, distance: 'any', rating: 'any', clinicSize: 'any', sort: 'relevance', diagnosis: 'all' });
+export const initialFilters = () => ({ query: '', inNetwork: false, distance: 'any', rating: 'any', sort: 'relevance', diagnosis: 'all' });
 export function networkLabel(provider, profile) {
   if (!profile || !insurers.slice(0, 4).includes(profile.insurance)) return 'Coverage unknown';
   return provider.plans.includes(profile.insurance) ? 'Sample plan match' : 'No sample plan match';
@@ -14,15 +14,13 @@ export function findProviders(profile, filters, savedOnly = null) {
   const availabilityLimit = filters.availability === 'any' ? Infinity : Number(filters.availability);
   const diagnosis = filters.diagnosis || 'all';
   const ratingMin = filters.rating === 'any' ? 0 : Number(filters.rating);
-  const clinicSize = filters.clinicSize || 'any';
   return providers.filter(p => !savedOnly || savedOnly.includes(p.id))
     .filter(p => diagnosis === 'all' ? (savedOnly ? true : (condition ? p.conditions.includes(condition) : false)) : p.conditions.includes(diagnosis))
     .filter(p => `${p.name} ${p.specialty}`.toLowerCase().includes(filters.query.trim().toLowerCase()))
     .filter(p => !filters.specialty || p.specialty === filters.specialty)
     .filter(p => !networkOnly || networkLabel(p, profile) === 'Sample plan match')
     .filter(p => Number.isFinite(distanceLimit) ? distance(p, profile) <= distanceLimit : true)
-    .filter(p => (p.rating || 0) >= ratingMin)
-    .filter(p => clinicSize === 'any' || (clinicSize === 'small' ? p.clinicSize <= 5 : clinicSize === 'medium' ? p.clinicSize <= 15 : p.clinicSize > 15))
+    .filter(p => (p.rating || 0) >= ratingMin))
     .filter(p => Number.isFinite(availabilityLimit) ? p.days <= availabilityLimit : true)
     .sort((a, b) => filters.sort === 'distance' ? distance(a, profile) - distance(b, profile) : filters.sort === 'availability' ? a.days - b.days : Number(b.plans.includes(profile.insurance)) - Number(a.plans.includes(profile.insurance)) || a.days - b.days);
 }
