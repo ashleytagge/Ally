@@ -100,6 +100,11 @@ function switchCondition(cond) {
   render();
 }
 function showDialog(content) { dialog.innerHTML = `<button class="icon-button dialog-close" data-action="close" aria-label="Close dialog">${icon('close')}</button>${content}`; dialog.showModal(); }
+function renderKeepScroll() {
+  const sy = window.scrollY;
+  render();
+  requestAnimationFrame(() => window.scrollTo(0, sy));
+}
 function render() {
   if (view === 'welcome') { app.innerHTML = `<div class="welcome-shell"><header class="welcome-topnav"><button class="brand" data-action="home" aria-label="Ally home">${brand}</button></header><main id="main" tabindex="-1">${welcome()}</main></div>`; return; }
   app.innerHTML = `<div class="shell"><aside class="sidebar"><button class="brand" data-action="home" aria-label="Ally home">${brand}</button><div class="sidebar-caption">Your care, a little clearer.</div><nav aria-label="Main navigation">${[['dashboard', 'grid', 'My dashboard'], ['providers', 'search', 'Find care'], ['saved', 'bookmark', 'Saved providers'], ['saved-suggestions', 'leaf', 'Saved questions'], ['resources', 'book', 'Learn & prepare']].map(([v, i, label]) => `<button data-view="${v}" ${view === v ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${v === 'saved' ? `<span class="nav-count">${session.saved.length}</span>` : v === 'saved-suggestions' ? `<span class="nav-count">${(session.savedSuggestions || []).length}</span>` : ''}</button>`).join('')}</nav><div class="sidebar-bottom"><button class="text-button" data-action="about">About this prototype ${icon('external')}</button></div></aside><div class="workspace"><header class="topbar"><div class="topbar-right"><button class="text-button topbar-edit-prefs" data-action="profile">Edit preferences</button><button class="profile-button" data-action="profile" aria-label="Edit your care preferences">${icon('leaf')}</button></button></div></header><main id="main" tabindex="-1">${view === 'dashboard' ? dashboard() : view === 'resources' ? resourcePage() : view === 'saved-suggestions' ? savedSuggestionsPage() : directory()}</main><footer><span>Ally helps you navigate care. It does not provide medical advice.</span></footer></div></div>${comparison.length ? compareBar() : ''}`;
@@ -827,7 +832,7 @@ document.addEventListener('submit', event => {
     const fd = Object.fromEntries(new FormData(event.target));
     const item = { id: event.target.dataset.editId || Date.now().toString(), name: fd.name.trim(), office: (fd.office || '').trim(), specialty: (fd.specialty || '').trim(), isCurrent: fd.isCurrent === 'true', inNetwork: 'inNetwork' in fd };
     if (event.target.dataset.editId) { session.myProviders = session.myProviders.map(p => p.id === item.id ? item : p); } else { session.myProviders = [...session.myProviders, item]; }
-    persist(); dialog.close(); navigate('dashboard');
+    persist(); dialog.close(); renderKeepScroll();
   }
   if (event.target.id === 'add-symptom-form') {
     event.preventDefault();
@@ -852,7 +857,7 @@ document.addEventListener('submit', event => {
         if (name?.trim()) session.symptoms.push({ id: crypto.randomUUID(), name: name.trim(), severity: Number(severity) || 1, addedAt: Date.now(), severityHistory: [] });
       });
     }
-    persist(); dialog.close(); navigate('dashboard');
+    persist(); dialog.close(); renderKeepScroll();
   }
   if (event.target.id === 'add-treatment-form') {
     event.preventDefault();
@@ -873,7 +878,7 @@ document.addEventListener('submit', event => {
         if (name?.trim()) session.treatments.push({ id: crypto.randomUUID(), name: name.trim(), type: type || 'Medication', status: status || 'unknown', sideEffects: !!sideEffects, sideEffectsDetail: sideEffectsDetail?.trim() || '', addedAt: Date.now(), statusHistory: [] });
       });
     }
-    persist(); dialog.close(); navigate('dashboard');
+    persist(); dialog.close(); renderKeepScroll();
   }
 });
 dialog.addEventListener('click', e => { if (e.target === dialog && (e.clientX < dialog.getBoundingClientRect().left || e.clientX > dialog.getBoundingClientRect().right || e.clientY < dialog.getBoundingClientRect().top || e.clientY > dialog.getBoundingClientRect().bottom)) dialog.close(); });
