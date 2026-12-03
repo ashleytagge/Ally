@@ -191,7 +191,7 @@ function dashboard() {
 
 function providerCard(p, compact = false) {
   const saved = session.saved.includes(p.id);
-  return `<article class="provider-card ${compact ? 'compact' : ''}"><div class="provider-top"><div class="avatar ${p.color}">${p.initials}</div><div class="provider-name"><h3>Dr. ${p.name}</h3><p>${p.specialty} <span>· Sample provider</span></p></div><button class="icon-button save ${saved ? 'is-saved' : ''}" data-save="${p.id}" aria-label="${saved ? 'Unsave' : 'Save'} Dr. ${p.name}" aria-pressed="${saved}">${icon('bookmark')}</button></div><div class="provider-facts">${p.rating ? `<span class="rating">★ ${p.rating}</span>` : ''}<span class="network ${networkLabel(p, session.profile) === 'Sample plan match' ? 'match' : ''}">${icon('check')} ${networkLabel(p, session.profile)}</span><span>${icon('pin')} ${distance(p, session.profile)} mi · sample</span><span>${icon('clock')} ${p.days} days · sample</span></div>${!compact ? `<div class="provider-review"><strong>Most helpful review</strong><p>“${escape(p.reviews?.[0]?.text || 'Clear communication and time for questions.') }”</p></div>` : ''}<div class="provider-bottom"><label class="compare-check"><input type="checkbox" data-compare="${p.id}" ${comparison.includes(p.id) ? 'checked' : ''}> Compare</label><button class="text-button" data-provider="${p.id}">View profile ${icon('arrow')}</button></div></article>`;
+  return `<article class="provider-card ${compact ? 'compact' : ''}"><div class="provider-top"><div class="avatar ${p.color}">${p.initials}</div><div class="provider-name"><h3>Dr. ${p.name}</h3><p>${p.specialty} <span>· Sample provider</span></p></div><button class="icon-button save ${saved ? 'is-saved' : ''}" data-save="${p.id}" aria-label="${saved ? 'Unsave' : 'Save'} Dr. ${p.name}" aria-pressed="${saved}">${icon('bookmark')}</button></div><div class="provider-facts">${p.rating ? `<span class="rating">★ ${p.rating}${p.reviewCount ? ` (${p.reviewCount})` : ''}</span>` : ''}<span class="network ${networkLabel(p, session.profile) === 'Sample plan match' ? 'match' : ''}">${icon('check')} ${networkLabel(p, session.profile)}</span><span>${icon('pin')} ${distance(p, session.profile)} mi · sample</span><span>${icon('clock')} ${p.days} days · sample</span></div>${!compact ? `<div class="provider-review"><strong>Most helpful review</strong><p>“${escape(p.reviews?.[0]?.text || 'Clear communication and time for questions.') }”</p></div>` : ''}<div class="provider-bottom"><label class="compare-check"><input type="checkbox" data-compare="${p.id}" ${comparison.includes(p.id) ? 'checked' : ''}> Compare</label><button class="text-button" data-provider="${p.id}">View profile ${icon('arrow')}</button></div></article>`;
 }
 function filterControls() {
   const userConds = Array.isArray(session.profile?.conditions) ? session.profile.conditions : [session.profile?.condition].filter(Boolean);
@@ -625,7 +625,7 @@ function agentProviderCard(p, compact = false) {
       <button class="icon-button save ${saved ? 'is-saved' : ''}" data-save="${escape(p.id)}" aria-label="${saved ? 'Unsave' : 'Save'} ${escape(p.name)}" aria-pressed="${saved}">${icon('bookmark')}</button>
     </div>
     <div class="provider-facts">
-      ${p.rating ? `<span class="rating">★ ${p.rating}</span>` : ''}
+      ${p.rating ? `<span class="rating">★ ${p.rating}${p.reviewCount ? ` (${p.reviewCount})` : ''}</span>` : ''}
       ${bookingBadge}
       <span>${icon('pin')} ~${p.distanceMiles} mi</span>
       ${p.hours ? `<span>${icon('clock')} ${escape(p.hours.split(/[,;]/)[0])}</span>` : ''}
@@ -669,7 +669,7 @@ function showAgentProvider(id) {
       <div><dt>Distance</dt><dd>~${p.distanceMiles} miles</dd></div>
       ${p.phone ? `<div><dt>Phone</dt><dd>${escape(p.phone)}</dd></div>` : ''}
       ${p.hours ? `<div><dt>Hours</dt><dd>${escape(p.hours)}</dd></div>` : ''}
-      ${p.rating ? `<div><dt>Rating</dt><dd>${p.rating}★</dd></div>` : ''}
+      ${p.rating ? `<div><dt>Rating</dt><dd>${p.rating}★${p.reviewCount ? ` (${p.reviewCount} reviews)` : ''}</dd></div>` : ''}
     </dl>
     ${p.providers && p.providers.length ? `<div class="why-box"><strong>Providers at this location</strong><ul style="margin:.5rem 0 0;padding-left:1.25rem">${p.providers.map(pr => `<li>${escape(pr.name)} · ${escape(pr.role)}</li>`).join('')}</ul></div>` : ''}
     ${p.reviews?.length ? `<div class="provider-review"><strong>Helpful review</strong><p>“${escape(p.reviews[0].text)}”</p><small>${p.reviews[0].helpful || ''} found helpful</small></div>` : ''}
