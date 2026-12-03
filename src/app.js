@@ -24,7 +24,7 @@ let resourceTopic = 'all';
 const aiCache = {};
 let searchSuggestions = [];
 const LOADING_MSGS = [
-  'Ally AI is finding care options for you…',
+  'ally AI is finding care options for you…',
   'Searching for specialists near you…',
   'Matching providers to your diagnosis…',
   'Looking for highly rated care in your area…',
@@ -138,15 +138,15 @@ function renderKeepScroll() {
   requestAnimationFrame(() => window.scrollTo(0, sy));
 }
 function render() {
-  if (view === 'welcome') { app.innerHTML = `<div class="welcome-shell"><header class="welcome-topnav"><button class="brand" data-action="home" aria-label="Ally home">${brand}</button></header><main id="main" tabindex="-1">${welcome()}</main></div>`; return; }
-  app.innerHTML = `<div class="shell"><aside class="sidebar"><button class="brand" data-action="home" aria-label="Ally home">${brand}</button><div class="sidebar-caption">Your care, a little clearer.</div><nav aria-label="Main navigation">${[['dashboard', 'grid', 'My dashboard'], ['providers', 'search', 'Find care'], ['saved', 'bookmark', 'Saved providers'], ['saved-suggestions', 'leaf', 'Saved questions'], ['resources', 'book', 'Learn & prepare']].map(([v, i, label]) => `<button data-view="${v}" ${view === v ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${v === 'saved' ? `<span class="nav-count">${session.saved.length}</span>` : v === 'saved-suggestions' ? `<span class="nav-count">${(session.savedSuggestions || []).length}</span>` : ''}</button>`).join('')}</nav><div class="sidebar-bottom"><button class="text-button" data-action="about">About this prototype ${icon('external')}</button></div></aside><div class="workspace"><header class="topbar"><div class="topbar-right"><button class="text-button topbar-edit-prefs" data-action="profile">Edit preferences</button><button class="profile-button" data-action="profile" aria-label="Edit your care preferences">${icon('leaf')}</button></button></div></header><main id="main" tabindex="-1">${view === 'dashboard' ? dashboard() : view === 'resources' ? resourcePage() : view === 'saved-suggestions' ? savedSuggestionsPage() : directory()}</main><footer><span>Ally helps you navigate care. It does not provide medical advice.</span></footer></div></div>${comparison.length ? compareBar() : ''}`;
-  document.title = `Ally · ${ {dashboard: 'My dashboard', providers: 'Find care', saved: 'Saved providers', 'saved-suggestions': 'Saved questions', resources: 'Learn & prepare'}[view] }`;
+  if (view === 'welcome') { app.innerHTML = `<div class="welcome-shell"><header class="welcome-topnav"><button class="brand" data-action="home" aria-label="ally home">${brand}</button></header><main id="main" tabindex="-1">${welcome()}</main></div>`; return; }
+  app.innerHTML = `<div class="shell"><aside class="sidebar"><button class="brand" data-action="home" aria-label="ally home">${brand}</button><div class="sidebar-caption">Your care, a little clearer.</div><nav aria-label="Main navigation">${[['dashboard', 'grid', 'My dashboard'], ['providers', 'search', 'Find care'], ['saved', 'bookmark', 'Saved providers'], ['saved-suggestions', 'leaf', 'Saved questions'], ['resources', 'book', 'Learn & prepare']].map(([v, i, label]) => `<button data-view="${v}" ${view === v ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${v === 'saved' ? `<span class="nav-count">${session.saved.length}</span>` : v === 'saved-suggestions' ? `<span class="nav-count">${(session.savedSuggestions || []).length}</span>` : ''}</button>`).join('')}</nav><div class="sidebar-bottom"><button class="text-button" data-action="about">About this prototype ${icon('external')}</button></div></aside><div class="workspace"><header class="topbar"><div class="topbar-right"><button class="text-button topbar-edit-prefs" data-action="profile">Edit preferences</button><button class="profile-button" data-action="profile" aria-label="Edit your care preferences">${icon('leaf')}</button></button></div></header><main id="main" tabindex="-1">${view === 'dashboard' ? dashboard() : view === 'resources' ? resourcePage() : view === 'saved-suggestions' ? savedSuggestionsPage() : directory()}</main><footer><span>ally helps you navigate care. It does not provide medical advice.</span></footer></div></div>${comparison.length ? compareBar() : ''}`;
+  document.title = `ally · ${ {dashboard: 'My dashboard', providers: 'Find care', saved: 'Saved providers', 'saved-suggestions': 'Saved questions', resources: 'Learn & prepare'}[view] }`;
 }
 function botanical() {
   return `<svg class="botanical" viewBox="0 0 360 340" fill="none" aria-hidden="true"><circle cx="183" cy="169" r="131" fill="#e3e9da"/><circle cx="223" cy="128" r="82" fill="#d9e3cf"/><path d="M170 301c8-71 21-133 57-222M179 241c-35-17-55-43-68-76M194 192c28-12 57-23 84-57" stroke="#5d7b5e" stroke-width="2"/><path d="M215 109c-15-51 27-74 48-70 6 34-8 60-48 70ZM200 157c-36-20-36-62-13-80 23 20 28 47 13 80ZM198 180c44 4 75-15 81-45-36-13-65 5-81 45ZM178 236c-41-3-68-30-65-66 36 4 59 29 65 66ZM178 257c46 9 80-4 92-34-34-20-70-6-92 34Z" fill="#99af88"/><path d="M215 109c10-11 25-23 36-46M200 157c-5-28-9-44-13-61M198 180c30-12 46-19 68-34M178 236c-27-24-42-42-55-58M178 257c31-10 50-15 78-26" stroke="#5d7b5e" stroke-width="1.4"/><circle cx="89" cy="101" r="5" fill="#bdc9ad"/><circle cx="290" cy="238" r="4" fill="#bdc9ad"/></svg>`;
 }
 function welcome() {
-  document.title = 'Ally · A little clarity, a next step';
+  document.title = 'ally · A little clarity, a next step';
   return `<div class="welcome-hero"><div class="welcome-left">${botanical()}</div><div class="welcome-content"><h1 tabindex="-1">Meet <em>ally</em>. Your partner in autoimmune care.</h1><div class="welcome-feature-cards"><div class="welcome-feature-card"><div class="feature-icon-wrap">${icon('search')}</div><span>Find the right care</span></div><div class="welcome-feature-card"><div class="feature-icon-wrap">${icon('activity')}</div><span>Uncover the questions you didn't know to ask</span></div><div class="welcome-feature-card"><div class="feature-icon-wrap">${icon('book')}</div><span>Make sense of your diagnosis</span></div></div><div class="welcome-actions"><button class="primary" data-action="onboard">Get started</button><button class="text-button welcome-walkthrough" data-action="walkthrough">New here? Let ally show you around ${icon('arrow')}</button></div></div></div><p class="welcome-disclaimer">Prototype · Providers and availability are fictional · AI suggestions are not medical advice · Nothing is saved after your session</p>`;
 }
 function profileForm(edit = false) {
@@ -205,7 +205,7 @@ function dashboard() {
 
   const symptomsCard = `<section class="dash-card" id="dash-symptoms">
     <div class="dash-card-head"><h2>My Symptoms</h2><button class="text-button" data-action="add-symptom">${icon('plus')} Add symptom</button></div>
-    ${syms.length ? syms.map(sym => `<div class="dash-symptom-item"><div class="dash-sym-left"><span>${escape(sym.name)}</span>${sym.addedAt ? `<span class=\"item-since\">Since ${fmtDate(sym.addedAt)}</span>` : ""}${sym.severityHistory?.length ? `<span class=\"item-history-hint\">${sym.severityHistory.length} update${sym.severityHistory.length > 1 ? "s" : ""}</span>` : ""}</div><div class="dash-sym-right"><div class="severity-dots">${[1,2,3].map(n => `<span class="severity-dot${sym.severity >= n ? ' filled' : ''}"></span>`).join('')}</div><button class="icon-button" data-edit-symptom="${escape(sym.id)}" aria-label="Edit ${escape(sym.name)}">${icon('edit')}</button><button class="icon-button" data-remove-symptom="${escape(sym.id)}" aria-label="Remove ${escape(sym.name)}">${icon('close')}</button></div></div>`).join('') : `<div class="dash-empty">${icon('activity')}<p>Tracking your symptoms helps Ally suggest better questions for your next appointment.</p></div>`}
+    ${syms.length ? syms.map(sym => `<div class="dash-symptom-item"><div class="dash-sym-left"><span>${escape(sym.name)}</span>${sym.addedAt ? `<span class=\"item-since\">Since ${fmtDate(sym.addedAt)}</span>` : ""}${sym.severityHistory?.length ? `<span class=\"item-history-hint\">${sym.severityHistory.length} update${sym.severityHistory.length > 1 ? "s" : ""}</span>` : ""}</div><div class="dash-sym-right"><div class="severity-dots">${[1,2,3].map(n => `<span class="severity-dot${sym.severity >= n ? ' filled' : ''}"></span>`).join('')}</div><button class="icon-button" data-edit-symptom="${escape(sym.id)}" aria-label="Edit ${escape(sym.name)}">${icon('edit')}</button><button class="icon-button" data-remove-symptom="${escape(sym.id)}" aria-label="Remove ${escape(sym.name)}">${icon('close')}</button></div></div>`).join('') : `<div class="dash-empty">${icon('activity')}<p>Tracking your symptoms helps ally suggest better questions for your next appointment.</p></div>`}
   </section>`;
 
   const treatmentsCard = `<section class="dash-card dash-card-wide" id="dash-treatments">
@@ -215,7 +215,7 @@ function dashboard() {
 
   const askDoctorSection = `<section class="dash-ask-doctor" id="dash-ask">
     <div class="dash-ask-head"><h2>Ask your doctor about</h2></div>
-    ${askDoctorState === 'loading' ? `<div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p>Ally AI is reviewing your care profile and preparing questions…</p></div>` : askDoctorState === 'done' && askDoctorResults ? renderAskGroups(askDoctorResults) : askDoctorState === 'error' ? `<div class="ask-error"><p>Couldn't generate suggestions right now. <button class="text-button" data-action="run-ask-doctor">Try again</button></p></div>` : `<div class="dash-ask-trigger"><p class="dash-ask-ready">Based on your diagnosis${hasData ? ', symptoms, and treatments' : ''}, Ally can suggest questions and topics to bring to your next appointment.</p><button class="primary" data-action="check-ask-doctor">${icon('activity')} Generate suggestions</button></div>`}
+    ${askDoctorState === 'loading' ? `<div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p>ally AI is reviewing your care profile and preparing questions…</p></div>` : askDoctorState === 'done' && askDoctorResults ? renderAskGroups(askDoctorResults) : askDoctorState === 'error' ? `<div class="ask-error"><p>Couldn't generate suggestions right now. <button class="text-button" data-action="run-ask-doctor">Try again</button></p></div>` : `<div class="dash-ask-trigger"><p class="dash-ask-ready">Based on your diagnosis${hasData ? ', symptoms, and treatments' : ''}, ally can suggest questions and topics to bring to your next appointment.</p><button class="primary" data-action="check-ask-doctor">${icon('activity')} Generate suggestions</button></div>`}
   </section>`;
 
   return `${prefStrip}${askDoctorSection}<div class="dash-cards" id="dash-cards"><div class="dash-grid">${providersCard}${symptomsCard}</div>${treatmentsCard}</div>`;
@@ -233,7 +233,7 @@ function filterControls() {
 function directory() {
   const saved = view === 'saved';
   if (!session.profile) {
-    return `${pageHeading('', 'Find Care', 'Set your diagnosis, insurance, and location to find care options near you.', '')}<div class="no-profile-prompt">${icon('search')}<p>Ally needs a few details to find care options for you.</p><button class="primary" data-action="profile">Set my preferences ${icon('arrow')}</button></div>`;
+    return `${pageHeading('', 'Find Care', 'Set your diagnosis, insurance, and location to find care options near you.', '')}<div class="no-profile-prompt">${icon('search')}<p>ally needs a few details to find care options for you.</p><button class="primary" data-action="profile">Set my preferences ${icon('arrow')}</button></div>`;
   }
   return `${pageHeading('', saved ? 'Saved providers' : 'Find Care', saved ? '' : `Care options for ${escape(focusedCondition())} in ${locations[session.profile.location].label}.`, `<button class="secondary" data-action="profile">Edit preferences</button>`)}${saved ? '' : filterControls()}<div id="provider-results">${providerResults()}</div>`;
 }
@@ -300,9 +300,9 @@ function showBooking(id) {
 function appointments() {
   return session.appointments.length ? `<section class="appointment-panel"><span class="eyebrow">PRACTICE YOUR NEXT STEP</span><h3>Demo appointments</h3><p class="small muted">Not real bookings. Nothing was sent.</p>${session.appointments.map((a, i) => `<div class="appointment"><strong>Dr. ${providers.find(p => p.id === a.id).name}</strong><span>${escape(a.date)} · ${escape(a.time)}</span><button class="text-button" data-cancel="${i}">Remove demo appointment</button></div>`).join('')}</section>` : '';
 }
-function about() { showDialog(`<span class="eyebrow">ABOUT THIS PROTOTYPE</span><h2>Support, with clear boundaries.</h2><p>Ally is an initial healthcare navigation prototype for women with new autoimmune diagnoses, based on the Ally product pitch.</p><ul class="about-list"><li><strong>Fictional care directory.</strong> Names, plans, distances, phone numbers, and appointment openings are sample data. They are not verified.</li><li><strong>A scripted advocate.</strong> Ally uses simple matching rules. There is no live AI, diagnosis, or treatment advice.</li><li><strong>Session-only preferences.</strong> Your selections, saves, checklist, and demo appointments stay in this browser session. No analytics or account.</li><li><strong>Real educational links.</strong> Resources open NIH websites. Those sites have their own privacy policies.</li><li><strong>Research status.</strong> No prior user study was provided. Design choices are hypotheses from the product brief, not validated findings.</li></ul><button class="secondary" data-action="clear-session">Clear session & return to welcome</button>`); }
+function about() { showDialog(`<span class="eyebrow">ABOUT THIS PROTOTYPE</span><h2>Support, with clear boundaries.</h2><p>ally is an initial healthcare navigation prototype for women with new autoimmune diagnoses, based on the ally product pitch.</p><ul class="about-list"><li><strong>Fictional care directory.</strong> Names, plans, distances, phone numbers, and appointment openings are sample data. They are not verified.</li><li><strong>A scripted advocate.</strong> ally uses simple matching rules. There is no live AI, diagnosis, or treatment advice.</li><li><strong>Session-only preferences.</strong> Your selections, saves, checklist, and demo appointments stay in this browser session. No analytics or account.</li><li><strong>Real educational links.</strong> Resources open NIH websites. Those sites have their own privacy policies.</li><li><strong>Research status.</strong> No prior user study was provided. Design choices are hypotheses from the product brief, not validated findings.</li></ul><button class="secondary" data-action="clear-session">Clear session & return to welcome</button>`); }
 function showWalkthrough() {
-  showDialog(`<span class="eyebrow">GUIDED DEMO</span><h2>A quick walk through Ally.</h2><ol class="walkthrough-list"><li><strong>Set up your care</strong><p>Choose diagnoses, insurance, and a sample area.</p><button class="text-button" data-action="walkthrough-start" data-step="onboard">Start setup ${icon('arrow')}</button></li><li><strong>Find care</strong><p>Search by name or specialty, then filter by distance, rating, or clinic size.</p></li><li><strong>Compare and save</strong><p>See star ratings, helpful reviews, and save providers.</p></li><li><strong>Prepare questions</strong><p>Turn symptom and treatment gaps into saved questions.</p></li><li><strong>Explore resources</strong><p>Open condition-specific educational information.</p></li></ol>`);
+  showDialog(`<span class="eyebrow">GUIDED DEMO</span><h2>A quick walk through ally.</h2><ol class="walkthrough-list"><li><strong>Set up your care</strong><p>Choose diagnoses, insurance, and a sample area.</p><button class="text-button" data-action="walkthrough-start" data-step="onboard">Start setup ${icon('arrow')}</button></li><li><strong>Find care</strong><p>Search by name or specialty, then filter by distance, rating, or clinic size.</p></li><li><strong>Compare and save</strong><p>See star ratings, helpful reviews, and save providers.</p></li><li><strong>Prepare questions</strong><p>Turn symptom and treatment gaps into saved questions.</p></li><li><strong>Explore resources</strong><p>Open condition-specific educational information.</p></li></ol>`);
 }
 
 // --- Agent 3 — Ask Your Doctor About ---
@@ -608,7 +608,7 @@ function showAddTreatmentDialog(editId = null) {
 async function showFindAidDialog(treatmentName) {
   showDialog(`<span class="eyebrow">COVERAGE OPTIONS</span>
     <h2>Financial aid for ${escape(treatmentName || 'this treatment')}</h2>
-    <div class="aid-content"><div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p>Ally is searching for coverage options and financial assistance programs…</p></div></div>`);
+    <div class="aid-content"><div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p>ally is searching for coverage options and financial assistance programs…</p></div></div>`);
   try {
     const result = await fetchCoverage({ treatmentName, profile: session.profile });
     if (!dialog.open) return;
@@ -833,7 +833,7 @@ document.addEventListener('click', event => {
         const hasDash = (session.symptoms||[]).length > 0 || (session.treatments||[]).length > 0 || (session.myProviders||[]).length > 0;
         if (!hasDash) {
           showDialog(`<div class="personalize-prompt">
-            <h2>Get more out of Ally AI</h2>
+            <h2>Get more out of ally AI</h2>
             <p>Your suggestions will be way more personal if you add your symptoms and treatments to your dashboard below first.</p>
             <div class="personalize-actions">
               <button class="primary" data-action="personalize-dashboard">Personalize my dashboard</button>
@@ -946,7 +946,7 @@ const TOUR_STEPS = [
     selector: '.dash-cards',
     navSelector: '[data-view="dashboard"]',
     title: 'Your dashboard',
-    body: 'This is your home base in Ally. Add your current providers, symptoms, and treatments to track patterns in your autoimmune condition, so Ally can give you more relevant suggestions over time.',
+    body: 'This is your home base in ally. Add your current providers, symptoms, and treatments to track patterns in your autoimmune condition, so ally can give you more relevant suggestions over time.',
   },
   // 2 — Ask your doctor about
   {
@@ -954,7 +954,7 @@ const TOUR_STEPS = [
     selector: '#dash-ask',
     navSelector: '[data-view="dashboard"]',
     title: 'Ask your doctor about',
-    body: 'Generate a personalized list of questions for your next appointment. Ally looks at your diagnosis, symptoms, and treatments to identify gaps in your care and give you the words to bring them up.',
+    body: 'Generate a personalized list of questions for your next appointment. ally looks at your diagnosis, symptoms, and treatments to identify gaps in your care and give you the words to bring them up.',
     before() {
       askDoctorState = 'done';
       askDoctorResults = {
