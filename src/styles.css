@@ -353,3 +353,6 @@ details[open]>.gap-card-summary .gap-chevron{transform:rotate(180deg)}
 .personalize-actions{display:flex;flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap}
 .personalize-actions .primary{}
 .personalize-actions .text-button{font-size:13px;color:var(--muted,#9aa593)}
+
+.call-to-book-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.call-phone-number{font-size:15px;font-weight:500;color:#2c4a37;letter-spacing:.01em}

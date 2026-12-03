@@ -647,10 +647,8 @@ function showAgentProvider(id) {
     ${p.reviews?.length ? `<div class="provider-review"><strong>Helpful review</strong><p>“${escape(p.reviews[0].text)}”</p><small>${p.reviews[0].helpful || ''} found helpful</small></div>` : ''}
     ${p.bookingNote ? `<p class="small muted" style="margin-top:1rem">${escape(p.bookingNote)}</p>` : ''}
     <div class="detail-actions">
-      <button class="primary" data-find-slots="${escape(p.id)}">Find open appointments ${icon('arrow')}</button>
-      ${p.phone ? `<a class="primary" href="tel:${escape(p.phone)}">Call to book ${icon('arrow')}</a>` : ''}
+      ${p.phone ? `<div class="call-to-book-row"><span class="call-phone-number">${escape(p.phone)}</span><a class="primary" href="tel:${escape(p.phone)}">Call to book ${icon('arrow')}</a></div>` : ''}
     </div>
-    ${slotsMarkup}
     <p class="small muted" style="margin-top:1rem">AI-generated results. Agent 2 may return only publicly listed openings. Always verify insurance, availability, referral requirements, and the booking link before scheduling.</p>`);
 }
 
