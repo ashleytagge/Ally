@@ -8,8 +8,7 @@ import { initialFilters, findProviders, networkLabel, distance, readState } from
 
 const app = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
-let session;
-try { session = readState(sessionStorage); } catch { session = readState({ getItem: () => null }); }
+let session = readState({ getItem: () => null });
 let view = 'welcome';
 
 // --- Tour state ---
