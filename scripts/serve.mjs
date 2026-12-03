@@ -331,6 +331,7 @@ RULES — NPI is ground truth for identity; website content is ground truth for 
 - providers: Extract individual doctor names and roles from website content ONLY — do NOT invent names. If the website lists no doctors, return []
 - website: Use the website URL provided if present; otherwise null
 - rating: Use the "Google rating" value from the data if present (e.g. 4.3); otherwise null. Never invent ratings.
+- reviewCount: Use the review count from "Google rating" line in the data (e.g. 127); otherwise null. Never invent.
 - languages: Extract from website if mentioned; otherwise ["English"]
 - bookingUrl: If the website content contains a direct booking link, extract the full URL. Look for: Zocdoc, MyChart, Healow, athenahealth, drchrono, AdvancedMD, "book online", "schedule online", "request an appointment", "schedule a visit" with a URL nearby. Return the full https:// URL or null if none found.
 - bookingNote: "Book online" if bookingUrl was found, otherwise "Call to schedule"
@@ -340,7 +341,7 @@ RULES — NPI is ground truth for identity; website content is ground truth for 
 Sort by distanceMiles ascending. Include ALL providers from the NPI data provided.
 
 ALWAYS respond with valid JSON only — no markdown, no explanation:
-{"providers":[{"id":"npi-...","name":"...","specialty":"...","type":"clinic","address":"...","phone":"...","fax":null,"email":null,"hours":null,"distanceMiles":0.0,"insurance":{"status":"verify","note":"Call to verify network status"},"providers":[],"languages":["English"],"rating":null,"website":null,"bookingUrl":null,"bookingNote":"Call to schedule"}],"meta":{"condition":"...","insurance":"...","location":"...","summary":"..."}}`;
+{"providers":[{"id":"npi-...","name":"...","specialty":"...","type":"clinic","address":"...","phone":"...","fax":null,"email":null,"hours":null,"distanceMiles":0.0,"insurance":{"status":"verify","note":"Call to verify network status"},"providers":[],"languages":["English"],"rating":null,"reviewCount":null,"website":null,"bookingUrl":null,"bookingNote":"Call to schedule"}],"meta":{"condition":"...","insurance":"...","location":"...","summary":"..."}}`;
 
       const userMsg = `Patient profile:\n- Condition: ${profile.condition || 'autoimmune condition'}\n- Insurance: ${profile.insurance || 'unknown'}\n- Location: ${locStr}\n\nVERIFIED NPI Registry providers (copy name/address exactly; extract all details from website content):\n${providerContext}`;
 
