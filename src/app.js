@@ -198,7 +198,7 @@ function directory() {
   if (!session.profile) {
     return `${pageHeading('', 'Find Care', 'Set your diagnosis, insurance, and location to find care options near you.', '')}<div class="no-profile-prompt">${icon('search')}<p>Ally needs a few details to find care options for you.</p><button class="primary" data-action="profile">Set my preferences ${icon('arrow')}</button></div>`;
   }
-  return `${pageHeading('', saved ? 'Care worth coming back to.' : 'Find Care', saved ? '' : `Care options for ${escape(focusedCondition())} in ${locations[session.profile.location].label}.`, `<button class="secondary" data-action="profile">Edit preferences</button>`)}${saved ? '' : filterControls()}<div id="provider-results">${providerResults()}</div>`;
+  return `${pageHeading('', saved ? 'Saved providers' : 'Find Care', saved ? '' : `Care options for ${escape(focusedCondition())} in ${locations[session.profile.location].label}.`, `<button class="secondary" data-action="profile">Edit preferences</button>`)}${saved ? '' : filterControls()}<div id="provider-results">${providerResults()}</div>`;
 }
 function savedSuggestionsPage() {
   const saved = session.savedSuggestions || [];
@@ -224,7 +224,7 @@ function providerResults() {
   if (!session.profile) return '';
   if (view === 'saved') {
     const list = findProviders({ ...session.profile, condition: focusedCondition() }, filters, session.saved);
-    return `<div class="results-toolbar"><p role="status"><strong>${list.length}</strong> saved provider${list.length === 1 ? '' : 's'}</p></div>${list.length ? `<div class="provider-grid">${list.map(p => providerCard(p)).join('')}</div>` : `<div class="empty">${icon('bookmark')}<h2>Your shortlist starts here.</h2><p>Save a provider from Find care to keep them close.</p><button class="secondary" data-action="find">Explore providers</button></div>`}`;
+    return `<div class="results-toolbar"><p role="status"><strong>${list.length}</strong> saved provider${list.length === 1 ? '' : 's'}</p></div>${list.length ? `<div class="provider-grid">${list.map(p => providerCard(p)).join('')}</div>` : `<div class="empty">${icon('bookmark')}<h2>Your shortlist starts here.</h2><button class="secondary" data-action="find">Find care</button></div>`}`;
   }
   if (aiS.error) {
     return `<div class="find-care-trigger"><p class="find-care-ready">Something went wrong finding providers. <button class="text-button" data-action="run-find-care">Try again</button></p></div>`;
