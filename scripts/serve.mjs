@@ -19,54 +19,83 @@ const locationMap = {
 };
 
 // --- Agent 1 system prompt ---
-const AGENT1_SYSTEM = `You are Ally's Resource Finder — an expert in US healthcare insurance networks and local medical resources for people newly diagnosed with autoimmune and thyroid conditions.
+// --- Condition → NPI taxonomy mapping ---
+const CONDITION_TAXONOMY = [
+  { keys: ['hashimoto', 'hypothyroid', 'thyroid', 'graves', 'hyperthyroid'], tax: 'Endocrinology' },
+  { keys: ['lupus', 'sle'], tax: 'Rheumatology' },
+  { keys: ['rheumatoid arthritis', 'psoriatic arthritis', 'ankylosing spondylitis', 'sjogren', 'scleroderma', 'vasculitis', 'inflammatory arthritis'], tax: 'Rheumatology' },
+  { keys: ['multiple sclerosis', 'myasthenia gravis', 'neuromyelitis optica', 'transverse myelitis'], tax: 'Neurology' },
+  { keys: ['crohn', 'ulcerative colitis', 'inflammatory bowel', 'celiac', 'ibd'], tax: 'Gastroenterology' },
+  { keys: ['psoriasis', 'vitiligo', 'dermatomyositis', 'pemphigus'], tax: 'Dermatology' },
+  { keys: ["addison", 'type 1 diabetes', 'type i diabetes', 'autoimmune diabetes'], tax: 'Endocrinology' },
+  { keys: ['fibromyalgia', 'mixed connective tissue', 'antiphospholipid'], tax: 'Rheumatology' },
+];
 
-When given a user's condition, insurance plan, and location, return a comprehensive list of nearby providers organized by insurance coverage.
-
-ALWAYS respond with valid JSON only — no markdown, no explanation, no extra text — in this exact structure:
-{
-  "providers": [
-    {
-      "id": "kebab-case-unique-id",
-      "name": "Full clinic or practice name",
-      "specialty": "e.g. Endocrinology / Thyroid Specialist",
-      "type": "clinic|specialist|functional|support",
-      "address": "Full street address, City, State ZIP",
-      "phone": "(xxx) xxx-xxxx",
-      "fax": "(xxx) xxx-xxxx or null",
-      "email": "email or null",
-      "hours": "e.g. Mon–Fri 8am–5pm",
-      "distanceMiles": 2.4,
-      "insurance": {
-        "status": "in_network|verify|out_of_network|unknown",
-        "note": "Short plain-language explanation of coverage status"
-      },
-      "providers": [
-        { "name": "Dr. Jane Smith, MD", "role": "Endocrinologist" }
-      ],
-      "languages": ["English"],
-      "rating": 4.7,
-      "website": "https://real-clinic-website.com or null",
-      "bookingNote": "Requires referral; call to schedule"
-    }
-  ],
-  "meta": {
-    "condition": "as given",
-    "insurance": "as given",
-    "location": "as given",
-    "summary": "1–2 sentence warm summary Ally says to the user about these results"
+function conditionToTaxonomy(condition) {
+  const lower = (condition || '').toLowerCase();
+  for (const { keys, tax } of CONDITION_TAXONOMY) {
+    if (keys.some(k => lower.includes(k))) return tax;
   }
+  return 'Internal Medicine';
 }
 
-Rules:
-- Include 5–10 providers when possible
-- Sort: in_network first, then verify, then others; within each group sort by distanceMiles ascending
-- insurance.status must be exactly one of: in_network, verify, out_of_network, unknown
-- Use "verify" when you know a provider exists but cannot confirm current network status
-- distanceMiles: realistic estimate from the city center
-- Include a mix: endocrinologists, primary care, functional/integrative, and support resources when relevant
-- The meta.summary is what Ally says to the user — warm, 1–2 sentences, first person ("I found…")
-- Never output anything outside the JSON`;
+function parseLocStr(str) {
+  const i = str.lastIndexOf(',');
+  if (i < 0) return { city: str.trim(), state: '' };
+  const city = str.slice(0, i).trim();
+  const state = str.slice(i + 1).trim().split(/\s+/)[0];
+  return { city, state };
+}
+
+async function npiQuery(city, state, taxonomy, limit = 10) {
+  const q = new URLSearchParams({ version: '2.1', enumeration_type: 'NPI-2', taxonomy_description: taxonomy, city, state, limit: String(limit) });
+  const r = await fetch(`https://npiregistry.cms.hhs.gov/api/?${q}`, { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`NPI ${r.status}`);
+  const j = await r.json();
+  return j.results || [];
+}
+
+function npiToSummaryLine(r) {
+  const name = r.basic?.organization_name || '(unnamed)';
+  const addr = r.addresses?.find(a => a.address_purpose === 'LOCATION') || r.addresses?.[0] || {};
+  const phone = addr.telephone_number || 'unknown';
+  const fax = addr.fax_number || 'none';
+  const street = [addr.address_1, addr.address_2].filter(Boolean).join(', ');
+  const loc = `${addr.city || ''}, ${addr.state || ''} ${(addr.postal_code || '').slice(0, 5)}`.trim();
+  const tax = r.taxonomies?.find(t => t.primary)?.desc || r.taxonomies?.[0]?.desc || 'Healthcare';
+  return `NPI#${r.number} | "${name}" | ${tax} | ${street}, ${loc} | Phone: ${phone} | Fax: ${fax}`;
+}
+
+async function ddgWebsite(name, city, state) {
+  try {
+    const q = encodeURIComponent(`${name} ${city} ${state}`);
+    const r = await fetch(`https://api.duckduckgo.com/?q=${q}&format=json&no_redirect=1&no_html=1&t=ally`, {
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j.AbstractURL || null;
+  } catch { return null; }
+}
+
+async function scrapeText(url, ms = 4000) {
+  if (!url) return null;
+  try {
+    const r = await fetch(url, {
+      signal: AbortSignal.timeout(ms),
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AllyBot/1.0)' },
+    });
+    if (!r.ok) return null;
+    const html = await r.text();
+    return html
+      .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
+      .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 2500);
+  } catch { return null; }
+}
 
 // --- Agent 2 system prompt ---
 // This prompt and endpoint are intentionally independent of Agent 1.
@@ -148,11 +177,67 @@ http.createServer(async (req, res) => {
       for await (const chunk of req) chunks.push(chunk);
       const { profile } = JSON.parse(Buffer.concat(chunks).toString());
 
-      const city = locationMap[profile.location] || profile.location || 'unknown location';
-      const userMessage =
-        `Find healthcare providers for:\n- Condition: ${profile.condition}\n- Insurance: ${profile.insurance}\n- Location: ${city}`;
+      const locStr = locationMap[profile.location] || profile.location || 'Salt Lake City, UT';
+      const { city, state } = parseLocStr(locStr);
+      const taxonomy = conditionToTaxonomy(profile.condition);
 
-      const result = await callAnthropic(AGENT1_SYSTEM, userMessage);
+      // 1. Query NPI registry for real organizations
+      let npiResults = await npiQuery(city, state, taxonomy, 10).catch(() => []);
+      const seen = new Set();
+      npiResults = npiResults
+        .filter(r => { const ok = !seen.has(r.number); seen.add(r.number); return ok; })
+        .slice(0, 10);
+      if (npiResults.length === 0) {
+        npiResults = (await npiQuery(city, state, 'Internal Medicine', 10).catch(() => [])).slice(0, 10);
+      }
+      if (npiResults.length === 0) throw new Error(`No providers found for ${taxonomy} in ${city}, ${state}`);
+
+      // 2. DuckDuckGo website lookup + scrape — parallel per provider
+      const enriched = await Promise.all(npiResults.map(async r => {
+        const orgName = r.basic?.organization_name || '';
+        const websiteUrl = await ddgWebsite(orgName, city, state);
+        const siteText = await scrapeText(websiteUrl);
+        return { r, websiteUrl, siteText };
+      }));
+
+      // 3. Build combined NPI + website context for Claude
+      const providerContext = enriched.map(({ r, websiteUrl, siteText }) => {
+        const base = npiToSummaryLine(r);
+        const urlPart = websiteUrl ? `\n  Website: ${websiteUrl}` : '';
+        const textPart = siteText ? `\n  Website content: "${siteText}"` : '';
+        return base + urlPart + textPart;
+      }).join('\n\n');
+
+      const FIND_CARE_SYSTEM = `You are Ally's Find Care agent. You have REAL, VERIFIED data from the US NPI Registry. Format these into Ally's provider objects, using NPI data as ground truth.
+
+CRITICAL RULES:
+- id: "npi-{NPI_number}" (e.g. "npi-1234567890")
+- name: Copy organization name EXACTLY from NPI data
+- address: Copy EXACTLY from NPI data
+- phone: Copy EXACTLY from NPI data
+- fax: Copy from NPI data or null
+- specialty: Expand the taxonomy description (e.g. "Gastroenterology", "Rheumatology")
+- type: "clinic" for multi-provider groups, "specialist" for single-specialty, "functional" for integrative/holistic, "support" for support groups
+- hours: Extract from website content ONLY if clearly stated there; otherwise null
+- distanceMiles: Estimate from city center
+- insurance: status = "verify" for all; note = "Call to verify network status before your visit"
+- providers: Extract individual doctors from website content if clearly listed; otherwise []
+- website: Use the website URL provided if present; otherwise null
+- rating: null — never invent ratings
+- languages: ["English"] unless website content says otherwise
+- bookingNote: Extract booking specifics from website content if present; otherwise "Call to schedule"
+- meta.summary: Warm 1–2 sentences as Ally ("I found…"), noting these are verified real providers
+
+Sort by distanceMiles ascending. Include ALL providers from the NPI data provided.
+
+ALWAYS respond with valid JSON only — no markdown, no explanation:
+{"providers":[{"id":"npi-...","name":"...","specialty":"...","type":"clinic","address":"...","phone":"...","fax":null,"hours":null,"distanceMiles":0.0,"insurance":{"status":"verify","note":"Call to verify network status before your visit"},"providers":[],"languages":["English"],"rating":null,"website":null,"bookingNote":"Call to schedule"}],"meta":{"condition":"...","insurance":"...","location":"...","summary":"..."}}`;
+
+      const userMsg = `Patient profile:\n- Condition: ${profile.condition || 'autoimmune condition'}\n- Insurance: ${profile.insurance || 'unknown'}\n- Location: ${locStr}\n\nVERIFIED NPI Registry providers (name/address/phone are ground truth — copy exactly):\n${providerContext}`;
+
+      const result = await callAnthropic(FIND_CARE_SYSTEM, userMsg);
+      result.meta = { condition: profile.condition, insurance: profile.insurance, location: locStr, ...result.meta };
+
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify(result));
     } catch (err) {
