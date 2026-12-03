@@ -23,6 +23,7 @@ let comparison = [];
 let resourceQuery = '';
 let resourceTopic = 'all';
 const aiCache = {};
+let searchSuggestions = [];
 let askDoctorState = 'idle'; // 'idle' | 'loading' | 'done' | 'error'
 let askDoctorResults = null;
 let askDoctorError = null;
@@ -87,6 +88,14 @@ async function fetchAIForCondition(cond) {
   try {
     const results = await askAlly({ ...session.profile, condition: cond });
     aiCache[cond] = { results, loading: false, error: null };
+    if (results?.providers?.length) {
+      const seen = new Set(); const sugs = [];
+      for (const p of results.providers) {
+        if (p.specialty && !seen.has(p.specialty)) { seen.add(p.specialty); sugs.push(p.specialty); }
+        if (p.name && !seen.has(p.name)) { seen.add(p.name); sugs.push(p.name); }
+      }
+      searchSuggestions = sugs;
+    }
   } catch (err) {
     aiCache[cond] = { results: null, loading: false, error: err.message };
     console.error('Agent 1:', err);
@@ -196,7 +205,7 @@ function providerCard(p, compact = false) {
 function filterControls() {
   const userConds = Array.isArray(session.profile?.conditions) ? session.profile.conditions : [session.profile?.condition].filter(Boolean);
   const diagnosisOptions = [`<option value="all" ${filters.diagnosis === 'all' ? 'selected' : ''}>All diagnoses</option>`, ...userConds.map(c => `<option value="${escape(c)}" ${filters.diagnosis === c ? 'selected' : ''}>${escape(c)}</option>`)];
-  return `<div class="filter-panel"><div class="search-field">${icon('search')}<input type="search" id="provider-search" list="provider-search-suggestions" aria-label="Search providers by name or specialty" placeholder="Try “Endocrinology” or a doctor name" value="${escape(filters.query)}"></div><datalist id="provider-search-suggestions"><option value="Rheumatology"><option value="Endocrinology"><option value="Gastroenterology"><option value="Neurology"><option value="Dermatology"><option value="Immunology"><option value="Hematology"><option value="Nephrology"><option value="Pulmonology"><option value="Cardiology"><option value="Primary care"><option value="Gynecology"><option value="Ophthalmology"><option value="Orthopedics"><option value="Psychiatry"></datalist><div class="filter-row"><label>Diagnosis<select data-filter="diagnosis">${diagnosisOptions.join('')}</select></label><label>Distance<select data-filter="distance"><option value="any" ${filters.distance === 'any' ? 'selected' : ''}>Any radius</option><option value="5" ${filters.distance === '5' ? 'selected' : ''}>Within 5 miles</option><option value="10" ${filters.distance === '10' ? 'selected' : ''}>Within 10 miles</option><option value="25" ${filters.distance === '25' ? 'selected' : ''}>Within 25 miles</option></select></label><label>Rating<select data-filter="rating"><option value="any" ${filters.rating === 'any' ? 'selected' : ''}>Any rating</option><option value="3" ${filters.rating === '3' ? 'selected' : ''}>3 stars and up</option><option value="4" ${filters.rating === '4' ? 'selected' : ''}>4 stars and up</option><option value="4.5" ${filters.rating === '4.5' ? 'selected' : ''}>4.5 stars and up</option></select></label></div></div>`;
+  return `<div class="filter-panel"><div class="search-field">${icon('search')}<input type="search" id="provider-search" list="provider-search-suggestions" aria-label="Search providers by name or specialty" placeholder="Search by specialty or provider name…" value="${escape(filters.query)}"></div>${(() => { const opts = searchSuggestions.length ? searchSuggestions : ["Rheumatology","Endocrinology","Gastroenterology","Neurology","Dermatology","Immunology","Primary care"]; return `<datalist id="provider-search-suggestions">${opts.map(o => `<option value="${o.replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}"></option>`).join('')}</datalist>`; })()} <div class="filter-row"><label>Diagnosis<select data-filter="diagnosis">${diagnosisOptions.join('')}</select></label><label>Distance<select data-filter="distance"><option value="any" ${filters.distance === 'any' ? 'selected' : ''}>Any radius</option><option value="5" ${filters.distance === '5' ? 'selected' : ''}>Within 5 miles</option><option value="10" ${filters.distance === '10' ? 'selected' : ''}>Within 10 miles</option><option value="25" ${filters.distance === '25' ? 'selected' : ''}>Within 25 miles</option></select></label><label>Rating<select data-filter="rating"><option value="any" ${filters.rating === 'any' ? 'selected' : ''}>Any rating</option><option value="3" ${filters.rating === '3' ? 'selected' : ''}>3 stars and up</option><option value="4" ${filters.rating === '4' ? 'selected' : ''}>4 stars and up</option><option value="4.5" ${filters.rating === '4.5' ? 'selected' : ''}>4.5 stars and up</option></select></label></div></div>`;
 }
 function directory() {
   const saved = view === 'saved';
