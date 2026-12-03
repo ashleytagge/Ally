@@ -120,7 +120,7 @@ async function callAnthropic(systemPrompt, userMessage, apiKey = process.env.ANT
     },
     body: JSON.stringify({
       model: 'claude-opus-4-5',
-      max_tokens: 4096,
+      max_tokens: 8192,
       system: systemPrompt,
       messages: [{ role: 'user', content: userMessage }],
     }),
