@@ -19,24 +19,21 @@ const locationMap = {
 };
 
 // --- Agent 1 system prompt ---
-// --- Condition → NPI taxonomy mapping (primary + secondary for diversity) ---
-const CONDITION_TAXONOMY = [
-  { keys: ['hashimoto', 'hypothyroid', 'thyroid', 'graves', 'hyperthyroid'], primary: 'Endocrinology', secondary: ['Internal Medicine'] },
-  { keys: ['lupus', 'sle'], primary: 'Rheumatology', secondary: ['Internal Medicine'] },
-  { keys: ['rheumatoid arthritis', 'psoriatic arthritis', 'ankylosing spondylitis', 'sjogren', 'scleroderma', 'vasculitis', 'inflammatory arthritis'], primary: 'Rheumatology', secondary: ['Internal Medicine'] },
-  { keys: ['multiple sclerosis', 'myasthenia gravis', 'neuromyelitis optica', 'transverse myelitis'], primary: 'Neurology', secondary: ['Internal Medicine'] },
-  { keys: ['crohn', 'ulcerative colitis', 'inflammatory bowel', 'celiac', 'ibd'], primary: 'Gastroenterology', secondary: ['Internal Medicine'] },
-  { keys: ['psoriasis', 'vitiligo', 'dermatomyositis', 'pemphigus'], primary: 'Dermatology', secondary: ['Rheumatology'] },
-  { keys: ["addison", 'type 1 diabetes', 'type i diabetes', 'autoimmune diabetes'], primary: 'Endocrinology', secondary: ['Internal Medicine'] },
-  { keys: ['fibromyalgia', 'mixed connective tissue', 'antiphospholipid'], primary: 'Rheumatology', secondary: ['Internal Medicine'] },
+// --- Condition → specialty search query mapping ---
+const CONDITION_SPECIALTY = [
+  { keys: ['hashimoto', 'hypothyroid', 'thyroid', 'graves', 'hyperthyroid', "addison", 'type 1 diabetes', 'type i diabetes', 'autoimmune diabetes'], specialty: 'Endocrinology', query: 'endocrinologist thyroid autoimmune' },
+  { keys: ['lupus', 'sle', 'rheumatoid arthritis', 'psoriatic arthritis', 'ankylosing spondylitis', 'sjogren', 'scleroderma', 'vasculitis', 'inflammatory arthritis', 'fibromyalgia', 'mixed connective tissue', 'antiphospholipid'], specialty: 'Rheumatology', query: 'rheumatologist autoimmune specialist' },
+  { keys: ['multiple sclerosis', 'myasthenia gravis', 'neuromyelitis optica', 'transverse myelitis'], specialty: 'Neurology', query: 'neurologist autoimmune' },
+  { keys: ['crohn', 'ulcerative colitis', 'inflammatory bowel', 'celiac', 'ibd'], specialty: 'Gastroenterology', query: 'gastroenterologist inflammatory bowel' },
+  { keys: ['psoriasis', 'vitiligo', 'dermatomyositis', 'pemphigus'], specialty: 'Dermatology', query: 'dermatologist autoimmune skin' },
 ];
 
-function conditionToTaxonomies(condition) {
+function conditionToSearch(condition) {
   const lower = (condition || '').toLowerCase();
-  for (const { keys, primary, secondary } of CONDITION_TAXONOMY) {
-    if (keys.some(k => lower.includes(k))) return [primary, ...secondary];
+  for (const { keys, specialty, query } of CONDITION_SPECIALTY) {
+    if (keys.some(k => lower.includes(k))) return { specialty, query };
   }
-  return ['Internal Medicine', 'Family Medicine'];
+  return { specialty: 'Internal Medicine', query: 'internal medicine autoimmune doctor' };
 }
 
 function parseLocStr(str) {
@@ -47,73 +44,43 @@ function parseLocStr(str) {
   return { city, state };
 }
 
-async function npiQuery(city, state, taxonomy, limit = 10) {
-  const q = new URLSearchParams({ version: '2.1', enumeration_type: 'NPI-2', taxonomy_description: taxonomy, city, state, limit: String(limit) });
-  const r = await fetch(`https://npiregistry.cms.hhs.gov/api/?${q}`, { signal: AbortSignal.timeout(8000) });
-  if (!r.ok) throw new Error(`NPI ${r.status}`);
-  const j = await r.json();
-  return j.results || [];
+// City reference coordinates for distance calculation
+const CITY_COORDS = {
+  'Salt Lake City': { lat: 40.7608, lng: -111.8910 },
+  'Denver':         { lat: 39.7392, lng: -104.9903 },
+  'Phoenix':        { lat: 33.4484, lng: -112.0740 },
+};
+
+function haversineMiles(lat1, lng1, lat2, lng2) {
+  const R = 3958.8;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+  return +(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1);
 }
 
-function npiToSummaryLine(r) {
-  const name = r.basic?.organization_name || '(unnamed)';
-  const addr = r.addresses?.find(a => a.address_purpose === 'LOCATION') || r.addresses?.[0] || {};
-  const phone = addr.telephone_number || 'unknown';
-  const fax = addr.fax_number || 'none';
-  const street = [addr.address_1, addr.address_2].filter(Boolean).join(', ');
-  const loc = `${addr.city || ''}, ${addr.state || ''} ${(addr.postal_code || '').slice(0, 5)}`.trim();
-  const tax = r.taxonomies?.find(t => t.primary)?.desc || r.taxonomies?.[0]?.desc || 'Healthcare';
-  return `NPI#${r.number} | "${name}" | ${tax} | ${street}, ${loc} | Phone: ${phone} | Fax: ${fax}`;
-}
-
-// Extract website directly from NPI endpoints field (most reliable — no scraping)
-function npiWebsite(r) {
-  for (const ep of (r.endpoints || [])) {
-    const url = ep.endpoint || '';
-    if (/^https?:\/\//i.test(url)) return url.split('?')[0];
+// Google Places Text Search — primary provider discovery (one call, all fields)
+async function placesSearch(query, city, state) {
+  const apiKey = process.env.GOOGLE_PLACES_KEY;
+  if (!apiKey) throw new Error('GOOGLE_PLACES_KEY not set');
+  const textQuery = `${query} in ${city}, ${state}`;
+  console.log('[Places] Searching:', textQuery);
+  const res = await fetch('https://places.googleapis.com/v1/places:searchText', {
+    method: 'POST',
+    signal: AbortSignal.timeout(10000),
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': apiKey,
+      'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount,places.regularOpeningHours,places.location',
+    },
+    body: JSON.stringify({ textQuery, maxResultCount: 10 }),
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Places API ${res.status}: ${err}`);
   }
-  return null;
-}
-
-// Search DuckDuckGo HTML results page — fallback when NPI has no website
-async function ddgSearchWebsite(name, city, state) {
-  // Try two query strategies: quoted exact name, then unquoted
-  const queries = [
-    `"${name}" ${city} ${state} official site`,
-    `${name} ${city} ${state} healthcare`,
-  ];
-  for (const query of queries) {
-    try {
-      const q = encodeURIComponent(query);
-      const r = await fetch(`https://html.duckduckgo.com/html/?q=${q}`, {
-        signal: AbortSignal.timeout(6000),
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          'Accept-Language': 'en-US,en;q=0.9',
-          'Accept-Encoding': 'gzip, deflate, br',
-          'DNT': '1',
-        },
-      });
-      if (!r.ok) continue;
-      const html = await r.text();
-      // Multiple patterns for DDG HTML result URLs
-      const patterns = [
-        /uddg=(https?[^&"\s]+)/,
-        /href="(https?:\/\/(?!duckduckgo\.com)[^"]+)"[^>]*class="[^"]*result/,
-        /class="[^"]*result[^"]*"[^>]*href="(https?:\/\/(?!duckduckgo\.com)[^"]+)"/,
-        /<a[^>]+href="(https?:\/\/(?!duckduckgo\.com)[^"?]+)/,
-      ];
-      for (const pat of patterns) {
-        const m = html.match(pat);
-        if (m) {
-          const url = pat.source.includes('uddg') ? decodeURIComponent(m[1]) : m[1];
-          if (/^https?:\/\//i.test(url) && !url.includes('duckduckgo')) return url.split('?')[0];
-        }
-      }
-    } catch { continue; }
-  }
-  return null;
+  return (await res.json()).places || [];
 }
 
 async function scrapeText(url, ms = 4000) {
@@ -135,104 +102,9 @@ async function scrapeText(url, ms = 4000) {
   } catch { return null; }
 }
 
-
-// Google Places API (New) — gets website, phone, hours, rating for a provider
-async function googlePlacesEnrich(name, city, state) {
-  const apiKey = process.env.GOOGLE_PLACES_KEY;
-  if (!apiKey) { console.error('[Places] GOOGLE_PLACES_KEY not set!'); return null; }
-  try {
-    // Step 1: Text Search (New API)
-    const textQuery = `${name} ${city} ${state}`;
-    const searchRes = await fetch('https://places.googleapis.com/v1/places:searchText', {
-      method: 'POST',
-      signal: AbortSignal.timeout(8000),
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Goog-Api-Key': apiKey,
-        'X-Goog-FieldMask': 'places.id,places.rating,places.userRatingCount',
-      },
-      body: JSON.stringify({ textQuery, maxResultCount: 1 }),
-    });
-    const rawText = await searchRes.text();
-    if (!searchRes.ok) {
-      console.error('[Places] Text Search failed:', searchRes.status, rawText);
-      return null;
-    }
-    const searchData = JSON.parse(rawText);
-    if (!searchData.places?.length) { console.log('[Places] No places found for:', textQuery); return null; }
-    const place = searchData.places[0];
-    const placeId = place.id;
-    const rating = place.rating ?? null;
-    const reviewCount = place.userRatingCount ?? null;
-
-    // Step 2: Place Details (New API)
-    const detailRes = await fetch(`https://places.googleapis.com/v1/places/${placeId}`, {
-      signal: AbortSignal.timeout(8000),
-      headers: {
-        'X-Goog-Api-Key': apiKey,
-        'X-Goog-FieldMask': 'websiteUri,nationalPhoneNumber,regularOpeningHours',
-      },
-    });
-    if (!detailRes.ok) {
-      console.error('[Places] Details failed:', detailRes.status);
-      return { rating, reviewCount };
-    }
-    const detail = await detailRes.json();
-    return {
-      website: detail.websiteUri || null,
-      phone: detail.nationalPhoneNumber || null,
-      hours: detail.regularOpeningHours?.weekdayDescriptions?.join(' | ') || null,
-      rating,
-      reviewCount,
-    };
-  } catch (e) {
-    console.error('[Places] Error:', e.message);
-    return null;
-  }
-}
-
-// --- Agent 2 system prompt ---
-// This prompt and endpoint are intentionally independent of Agent 1.
-const AGENT2_SYSTEM = `You are a healthcare appointment availability assistant.
-
-Given a provider and location, find publicly available appointment openings that a patient could schedule themselves.
-
-Return valid JSON only — no markdown, no explanation, no extra text — in this exact structure:
-{
-  "providerId": "id supplied in the request",
-  "providerName": "provider name",
-  "slots": [
-    {
-      "date": "YYYY-MM-DD",
-      "time": "h:mm AM",
-      "timezone": "America/Denver",
-      "mode": "in_person|telehealth",
-      "bookingUrl": "https://...",
-      "note": "Short scheduling note"
-    }
-  ],
-  "meta": {
-    "location": "as given",
-    "searchedAt": "ISO 8601 timestamp",
-    "disclaimer": "Availability may change; verify before booking"
-  }
-}
-
-Rules:
-- Only include appointments that are publicly described as open or directly self-bookable.
-- Never invent availability, appointment URLs, provider information, or a date.
-- If you cannot verify a provider or live openings, return "slots": [].
-- Include at most 10 of the soonest openings.
-- Use the timezone for the requested location.
-- mode must be exactly in_person or telehealth.
-- bookingUrl may be null when no direct booking link is available.
-- Do not include personal or sensitive user information.
-- Never output anything outside the JSON`;
-
 // --- Anthropic API helper ---
 async function callAnthropic(systemPrompt, userMessage, apiKey = process.env.ANTHROPIC_API_KEY) {
   if (!apiKey) throw new Error('ANTHROPIC_API_KEY not set in .env');
-
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -247,15 +119,12 @@ async function callAnthropic(systemPrompt, userMessage, apiKey = process.env.ANT
       messages: [{ role: 'user', content: userMessage }],
     }),
   });
-
   if (!res.ok) {
     const err = await res.text();
     throw new Error(`Anthropic API ${res.status}: ${err}`);
   }
-
   const data = await res.json();
   const text = data.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
-  // Strip possible markdown code fences
   const clean = text.replace(/^```json\s*/i, '').replace(/\s*```$/, '');
   return JSON.parse(clean);
 }
@@ -264,7 +133,7 @@ async function callAnthropic(systemPrompt, userMessage, apiKey = process.env.ANT
 http.createServer(async (req, res) => {
   let pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
 
-  // POST /Ally/api/agent1 — Resource Finder
+  // POST /Ally/api/agent1 — Resource Finder (Places-first)
   if (req.method === 'POST' && pathname === '/Ally/api/agent1') {
     try {
       const chunks = [];
@@ -273,99 +142,93 @@ http.createServer(async (req, res) => {
 
       const locStr = locationMap[profile.location] || profile.location || 'Salt Lake City, UT';
       const { city, state } = parseLocStr(locStr);
-      const taxonomies = conditionToTaxonomies(profile.condition);
+      const { specialty, query } = conditionToSearch(profile.condition);
 
-      // 1. Query NPI for primary + secondary taxonomies in parallel, merge & deduplicate
-      const npiArrays = await Promise.all(
-        taxonomies.map(t => npiQuery(city, state, t, 10).catch(() => []))
-      );
-      const seen = new Set();
-      let npiResults = [];
-      for (const arr of npiArrays) {
-        for (const r of arr) {
-          if (!seen.has(r.number)) { seen.add(r.number); npiResults.push(r); }
-        }
-      }
-      npiResults = npiResults.slice(0, 10);
-      if (npiResults.length === 0) throw new Error(`No providers found for ${taxonomies[0]} in ${city}, ${state}`);
+      // 1. One Places Text Search gets all providers with full details
+      const places = await placesSearch(query, city, state);
+      if (!places.length) throw new Error(`No providers found for ${specialty} in ${city}, ${state}`);
 
-      // 2. For each clinic: Google Places (website/rating/hours/phone) + NPI site scrape — all parallel
-      const enriched = await Promise.all(npiResults.map(async r => {
-        const orgName = r.basic?.organization_name || '';
-        const npiSite = npiWebsite(r);
-        const [places, siteText] = await Promise.all([
-          googlePlacesEnrich(orgName, city, state),
-          scrapeText(npiSite),
-        ]);
-        const websiteUrl = places?.website || npiSite || null;
-        console.log('[Places]', orgName, '->', JSON.stringify(places));
-        return { r, websiteUrl, siteText, places };
+      // 2. Reference coordinates for distance calculation
+      const ref = CITY_COORDS[city] || { lat: 40.7608, lng: -111.8910 };
+
+      // 3. Scrape websites in parallel (for insurance detection)
+      const enriched = await Promise.all(places.map(async pl => {
+        const website = pl.websiteUri || null;
+        const siteText = await scrapeText(website);
+        const loc = pl.location || {};
+        const distanceMiles = (loc.latitude && loc.longitude)
+          ? haversineMiles(ref.lat, ref.lng, loc.latitude, loc.longitude)
+          : null;
+        return { pl, website, siteText, distanceMiles };
       }));
 
-      // 3. Build combined NPI + website context for Claude
-      const providerContext = enriched.map(({ r, websiteUrl, siteText, places }) => {
-        const base = npiToSummaryLine(r);
-        const urlPart = websiteUrl ? `\n  Website: ${websiteUrl}` : '';
-        const placesPart = places ? [
-          places.rating != null ? `\n  Google rating: ${places.rating} (${places.reviewCount ?? '?'} reviews)` : '',
-          places.phone ? `\n  Google phone: ${places.phone}` : '',
-          places.hours ? `\n  Google hours: ${places.hours}` : '',
-        ].join('') : '';
-        const textPart = siteText ? `\n  Website content (extract hours/doctors/insurance/booking from this): "${siteText}"` : '';
-        return base + urlPart + placesPart + textPart;
+      // 4. Build context for Claude — Places data is ground truth
+      const providerContext = enriched.map(({ pl, website, siteText, distanceMiles }, i) => {
+        const name = pl.displayName?.text || '(unnamed)';
+        const hours = pl.regularOpeningHours?.weekdayDescriptions?.join(' | ') || null;
+        return [
+          `Provider ${i + 1}:`,
+          `  Name: ${name}`,
+          `  Address: ${pl.formattedAddress || 'unknown'}`,
+          `  Phone: ${pl.nationalPhoneNumber || 'unknown'}`,
+          `  Website: ${website || 'none'}`,
+          `  Rating: ${pl.rating != null ? `${pl.rating} (${pl.userRatingCount ?? '?'} reviews)` : 'none'}`,
+          `  Hours: ${hours || 'unknown'}`,
+          `  Distance: ${distanceMiles != null ? `${distanceMiles} miles` : 'unknown'}`,
+          siteText ? `  Website content (extract insurance, doctors, booking from this): "${siteText}"` : '',
+        ].filter(Boolean).join('\n');
       }).join('\n\n');
 
-      const FIND_CARE_SYSTEM = `You are Ally's Find Care agent. You have REAL, VERIFIED data from the US NPI Registry plus scraped website content. Format these into Ally's provider objects.
+      const FIND_CARE_SYSTEM = `You are Ally's Find Care agent. You have REAL data from Google Places plus scraped website content. Format these into Ally's provider objects.
 
-RULES — NPI is ground truth for identity; website content is ground truth for details:
-- id: "npi-{NPI_number}"
-- name: Copy organization name EXACTLY from NPI data
-- address: Copy EXACTLY from NPI data
-- phone: Use "Google phone" from the data if present (most reliable); otherwise use phone from website content; otherwise copy from NPI
-- fax: Copy from NPI or null
-- specialty: Expand the taxonomy (e.g. "Endocrinology", "Rheumatology & Autoimmune")
-- type: "clinic" for multi-provider groups, "specialist" for single-specialty, "functional" for integrative/holistic, "support" for support groups
-- hours: Use "Google hours" from the data if present; otherwise extract from website content if clearly stated; otherwise null
-- distanceMiles: Estimate from city center
+RULES — Places data is ground truth for all factual fields:
+- id: "places-{index}" using the provider number (e.g. "places-1", "places-2")
+- name: Copy EXACTLY from "Name:" in the data
+- address: Copy EXACTLY from "Address:" in the data
+- phone: Copy EXACTLY from "Phone:" in the data
+- specialty: Expand naturally (e.g. "Rheumatology & Autoimmune Diseases", "Endocrinology & Thyroid")
+- type: "clinic" for multi-provider groups, "specialist" for single-specialty, "functional" for integrative/holistic
+- hours: Copy EXACTLY from "Hours:" in the data; null if unknown
+- distanceMiles: Copy the number from "Distance:" in the data; estimate from city center only if unknown
+- rating: Copy the number before the parenthesis from "Rating:" (e.g. 4.3); null if none
+- reviewCount: Copy the number inside parentheses from "Rating:" (e.g. 127); null if none
+- website: Copy EXACTLY from "Website:" in the data; null if none
 - insurance: Determine status by checking website content against the patient's insurance:
-  * If the patient's insurer name appears in the website content (fuzzy match — "Blue Cross", "BCBS", "BlueCross Blue Shield" all match "Blue Cross Blue Shield"; "United", "UHC", "UnitedHealthcare" all match "United"; etc.) → status = "in_network", note = "Listed on provider website · Call to confirm your specific plan is covered"
-  * If the website clearly lists accepted insurance plans but the patient's insurer is NOT among them → status = "out_of_network", note = "Not found in provider's listed plans · Call to confirm before booking"
-  * If the website has no insurance information at all → status = "verify", note = "No insurance info on website · Call to verify network status"
-- providers: Extract individual doctor names and roles from website content ONLY — do NOT invent names. If the website lists no doctors, return []
-- website: Use the website URL provided if present; otherwise null
-- rating: Use the "Google rating" value from the data if present (e.g. 4.3); otherwise null. Never invent ratings.
-- reviewCount: Use the review count from "Google rating" line in the data (e.g. 127); otherwise null. Never invent.
+  * If the patient's insurer name appears in the website content (fuzzy match) → status = "in_network", note = "Listed on provider website · Call to confirm your specific plan"
+  * If the website lists insurers but patient's is NOT among them → status = "out_of_network", note = "Not found in provider's listed plans · Call to confirm before booking"
+  * If no insurance info on website → status = "verify", note = "Call to verify network status"
+- providers: Extract individual doctor names and roles from website content ONLY — do NOT invent names. Return [] if none found.
+- bookingUrl: If website content has a direct booking link (Zocdoc, MyChart, Healow, "book online", "schedule online"), extract the full URL; otherwise null
+- bookingNote: "Book online" if bookingUrl found, otherwise "Call to schedule"
+- email: Extract from website content if present; otherwise null
 - languages: Extract from website if mentioned; otherwise ["English"]
-- bookingUrl: If the website content contains a direct booking link, extract the full URL. Look for: Zocdoc, MyChart, Healow, athenahealth, drchrono, AdvancedMD, "book online", "schedule online", "request an appointment", "schedule a visit" with a URL nearby. Return the full https:// URL or null if none found.
-- bookingNote: "Book online" if bookingUrl was found, otherwise "Call to schedule"
-- email: Extract from website if present; otherwise null
-- meta.summary: Warm 1–2 sentences as Ally ("I found…"), noting results are verified providers from NPI Registry
+- meta.summary: Warm 1–2 sentences as Ally, noting results come from Google
 
-Sort by distanceMiles ascending. Include ALL providers from the NPI data provided.
+Sort by distanceMiles ascending. Include ALL providers from the data provided.
 
 ALWAYS respond with valid JSON only — no markdown, no explanation:
-{"providers":[{"id":"npi-...","name":"...","specialty":"...","type":"clinic","address":"...","phone":"...","fax":null,"email":null,"hours":null,"distanceMiles":0.0,"insurance":{"status":"verify","note":"Call to verify network status"},"providers":[],"languages":["English"],"rating":null,"reviewCount":null,"website":null,"bookingUrl":null,"bookingNote":"Call to schedule"}],"meta":{"condition":"...","insurance":"...","location":"...","summary":"..."}}`;
+{"providers":[{"id":"places-1","name":"...","specialty":"...","type":"clinic","address":"...","phone":"...","fax":null,"email":null,"hours":null,"distanceMiles":0.0,"insurance":{"status":"verify","note":"Call to verify network status"},"providers":[],"languages":["English"],"rating":null,"reviewCount":null,"website":null,"bookingUrl":null,"bookingNote":"Call to schedule"}],"meta":{"condition":"...","insurance":"...","location":"...","summary":"..."}}`;
 
-      const userMsg = `Patient profile:\n- Condition: ${profile.condition || 'autoimmune condition'}\n- Insurance: ${profile.insurance || 'unknown'}\n- Location: ${locStr}\n\nVERIFIED NPI Registry providers (copy name/address exactly; extract all details from website content):\n${providerContext}`;
+      const userMsg = `Patient profile:\n- Condition: ${profile.condition || 'autoimmune condition'}\n- Insurance: ${profile.insurance || 'unknown'}\n- Location: ${locStr}\n\nGoogle Places providers:\n${providerContext}`;
 
       const result = await callAnthropic(FIND_CARE_SYSTEM, userMsg);
 
-      // Merge Places data directly — don't trust Claude to relay factual fields
-      const placesByNpi = {};
-      enriched.forEach(({ r, places, websiteUrl }) => {
-        placesByNpi[`npi-${r.number}`] = { places, websiteUrl };
-      });
+      // 5. Direct merge of Places factual data — never trust Claude for these
       if (Array.isArray(result.providers)) {
-        result.providers = result.providers.map(p => {
-          const e = placesByNpi[p.id];
+        result.providers = result.providers.map((p, i) => {
+          const e = enriched[i];
           if (!e) return p;
+          const pl = e.pl;
           return {
             ...p,
-            rating: e.places?.rating ?? p.rating ?? null,
-            reviewCount: e.places?.reviewCount ?? p.reviewCount ?? null,
-            website: e.websiteUrl || p.website || null,
-            phone: e.places?.phone || p.phone || null,
-            hours: e.places?.hours || p.hours || null,
+            name: pl.displayName?.text || p.name,
+            address: pl.formattedAddress || p.address,
+            phone: pl.nationalPhoneNumber || p.phone || null,
+            website: e.website || p.website || null,
+            rating: pl.rating ?? p.rating ?? null,
+            reviewCount: pl.userRatingCount ?? p.reviewCount ?? null,
+            hours: pl.regularOpeningHours?.weekdayDescriptions?.join(' | ') || p.hours || null,
+            distanceMiles: e.distanceMiles ?? p.distanceMiles,
           };
         });
       }
