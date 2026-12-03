@@ -247,14 +247,15 @@ RULES — NPI is ground truth for identity; website content is ground truth for 
 - website: Use the website URL provided if present; otherwise null
 - rating: null — never invent ratings
 - languages: Extract from website if mentioned; otherwise ["English"]
-- bookingNote: Extract from website if present (e.g. "New patients welcome", "Requires referral"); otherwise "Call to schedule"
+- bookingUrl: If the website content contains a direct booking link, extract the full URL. Look for: Zocdoc, MyChart, Healow, athenahealth, drchrono, AdvancedMD, "book online", "schedule online", "request an appointment", "schedule a visit" with a URL nearby. Return the full https:// URL or null if none found.
+- bookingNote: "Book online" if bookingUrl was found, otherwise "Call to schedule"
 - email: Extract from website if present; otherwise null
 - meta.summary: Warm 1–2 sentences as Ally ("I found…"), noting results are verified providers from NPI Registry
 
 Sort by distanceMiles ascending. Include ALL providers from the NPI data provided.
 
 ALWAYS respond with valid JSON only — no markdown, no explanation:
-{"providers":[{"id":"npi-...","name":"...","specialty":"...","type":"clinic","address":"...","phone":"...","fax":null,"email":null,"hours":null,"distanceMiles":0.0,"insurance":{"status":"verify","note":"Call to verify network status"},"providers":[],"languages":["English"],"rating":null,"website":null,"bookingNote":"Call to schedule"}],"meta":{"condition":"...","insurance":"...","location":"...","summary":"..."}}`;
+{"providers":[{"id":"npi-...","name":"...","specialty":"...","type":"clinic","address":"...","phone":"...","fax":null,"email":null,"hours":null,"distanceMiles":0.0,"insurance":{"status":"verify","note":"Call to verify network status"},"providers":[],"languages":["English"],"rating":null,"website":null,"bookingUrl":null,"bookingNote":"Call to schedule"}],"meta":{"condition":"...","insurance":"...","location":"...","summary":"..."}}`;
 
       const userMsg = `Patient profile:\n- Condition: ${profile.condition || 'autoimmune condition'}\n- Insurance: ${profile.insurance || 'unknown'}\n- Location: ${locStr}\n\nVERIFIED NPI Registry providers (copy name/address exactly; extract all details from website content):\n${providerContext}`;
 

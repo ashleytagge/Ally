@@ -606,8 +606,10 @@ async function showFindAidDialog(treatmentName) {
 // --- Agent 1 provider rendering ---
 function agentProviderCard(p, compact = false) {
   agentProviderCache[p.id] = p;
-  const statusClass = { in_network: 'match', verify: 'verify', out_of_network: 'out', unknown: '' }[p.insurance.status] || '';
-  const statusLabel = { in_network: 'In network', verify: 'Call to verify', out_of_network: 'Out of network', unknown: 'Coverage unknown' }[p.insurance.status] || 'Unknown';
+  const hasBooking = p.bookingUrl && /^https?:\/\//i.test(p.bookingUrl);
+  const bookingBadge = hasBooking
+    ? `<a class="network match" href="${escape(p.bookingUrl)}" target="_blank" rel="noopener noreferrer">${icon('check')} Book online</a>`
+    : `<span class="network verify">${icon('clock')} Call to book</span>`;
   const words = p.name.trim().split(/\s+/);
   const initials = (words[0][0] + (words[words.length - 1][0] || '')).toUpperCase();
   const palette = ['teal', 'sage', 'rose', 'warm', 'slate'];
@@ -624,11 +626,10 @@ function agentProviderCard(p, compact = false) {
     </div>
     <div class="provider-facts">
       ${p.rating ? `<span class="rating">★ ${p.rating}</span>` : ''}
-      <span class="network ${statusClass}">${icon('check')} ${statusLabel}</span>
+      ${bookingBadge}
       <span>${icon('pin')} ~${p.distanceMiles} mi</span>
       ${p.hours ? `<span>${icon('clock')} ${escape(p.hours.split(/[,;]/)[0])}</span>` : ''}
     </div>
-    ${!compact ? `<p class="provider-description">${escape(p.insurance.note || '')}</p>` : ''}
     ${!compact && p.providers && p.providers.length ? `<p class="why">Providers: ${p.providers.slice(0, 3).map(pr => escape(pr.name)).join(' · ')}</p>` : ''}
     <div class="provider-bottom">
       <span></span>
@@ -663,7 +664,8 @@ function showAgentProvider(id) {
     </div>
     ${p.address ? `<p>${escape(p.address)}</p>` : ''}
     <dl class="detail-facts">
-      <div><dt>Insurance</dt><dd>${escape(p.insurance.note || p.insurance.status)}</dd></div>
+      <div><dt>Booking</dt><dd>${p.bookingUrl && /^https?:\/\//.test(p.bookingUrl) ? `<a href="${escape(p.bookingUrl)}" target="_blank" rel="noopener noreferrer">Book online ↗</a>` : 'Call to schedule'}</dd></div>
+      <div><dt>Insurance</dt><dd><small>${escape(p.insurance.note || 'Call to verify network status')}</small></dd></div>
       <div><dt>Distance</dt><dd>~${p.distanceMiles} miles</dd></div>
       ${p.phone ? `<div><dt>Phone</dt><dd>${escape(p.phone)}</dd></div>` : ''}
       ${p.hours ? `<div><dt>Hours</dt><dd>${escape(p.hours)}</dd></div>` : ''}
@@ -674,8 +676,9 @@ function showAgentProvider(id) {
     ${p.bookingNote ? `<p class="small muted" style="margin-top:1rem">${escape(p.bookingNote)}</p>` : ''}
     <div class="detail-actions">
       <div class="detail-action-row">
-        ${p.phone ? `<a class="primary" href="tel:${escape(p.phone)}">Call to book ${icon('arrow')}</a>` : ''}
-        ${p.website ? `<a class="secondary" href="${escape(p.website)}" target="_blank" rel="noopener noreferrer">View their website ${icon('external')}</a>` : ''}
+        ${p.bookingUrl && /^https?:\/\//.test(p.bookingUrl) ? `<a class="primary" href="${escape(p.bookingUrl)}" target="_blank" rel="noopener noreferrer">Book online ${icon('external')}</a>` : (p.phone ? `<a class="primary" href="tel:${escape(p.phone)}">Call to book ${icon('arrow')}</a>` : '')}
+        ${p.phone && p.bookingUrl && /^https?:\/\//.test(p.bookingUrl) ? `<a class="secondary" href="tel:${escape(p.phone)}">Call instead ${icon('arrow')}</a>` : ''}
+        ${p.website ? `<a class="secondary" href="${escape(p.website)}" target="_blank" rel="noopener noreferrer">View website ${icon('external')}</a>` : ''}
       </div>
     </div>
     <p class="small muted" style="margin-top:1rem">AI-generated results. Agent 2 may return only publicly listed openings. Always verify insurance, availability, referral requirements, and the booking link before scheduling.</p>`);
