@@ -275,7 +275,7 @@ function renderAskGroups(results) {
   function questionHTML(q, gapIdx, qIdx) {
     const id = `gap-${gapIdx}-q-${qIdx}`;
     const saved = (session.savedSuggestions || []).some(item => item.id === id);
-    return `<div class="ask-item"><p class="ask-question">${escape(q)}</p><button class="text-button ask-save" data-save-ask-suggestion="${escape(id)}" data-save-question="${escape(q)}" data-save-context="" data-save-category="" aria-pressed="${saved}">${icon(saved ? 'check' : 'bookmark')} ${saved ? 'Saved' : 'Save'}</button></div>`;
+    return `<div class="ask-item"><p class="ask-question">${escape(q)}</p><button class="icon-button ask-save ${saved ? 'is-saved' : ''}" data-save-ask-suggestion="${escape(id)}" data-save-question="${escape(q)}" data-save-context="" data-save-category="" aria-label="${saved ? 'Unsave' : 'Save'} question" aria-pressed="${saved}">${icon(saved ? 'check' : 'bookmark')}</button></div>`;
   }
 
   if (!gaps.length) {
@@ -701,10 +701,23 @@ document.addEventListener('click', event => {
         question: target.dataset.saveQuestion,
         diagnosis: focusedCondition(),
       });
-      persist(); render(); toast('Suggestion saved.');
+      persist();
+      target.setAttribute('aria-pressed', 'true');
+      target.setAttribute('aria-label', 'Unsave question');
+      target.classList.add('is-saved');
+      target.innerHTML = icon('check');
+      // update nav count without full re-render
+      document.querySelectorAll('[data-view="saved-suggestions"] .nav-count').forEach(el => { el.textContent = (session.savedSuggestions || []).length; });
+      toast('Suggestion saved.');
     } else {
       session.savedSuggestions = session.savedSuggestions.filter(s => s.id !== id);
-      persist(); render(); toast('Suggestion removed.');
+      persist();
+      target.setAttribute('aria-pressed', 'false');
+      target.setAttribute('aria-label', 'Save question');
+      target.classList.remove('is-saved');
+      target.innerHTML = icon('bookmark');
+      document.querySelectorAll('[data-view="saved-suggestions"] .nav-count').forEach(el => { el.textContent = (session.savedSuggestions || []).length; });
+      toast('Suggestion removed.');
     }
   }
   if (target.dataset.unsaveSuggestion) {

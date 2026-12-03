@@ -304,7 +304,7 @@ details[open]>.gap-card-summary::after{transform:rotate(90deg)}
 details[open]>.gap-card-summary .gap-chevron{transform:rotate(180deg)}
 .gap-card-summary::after{display:none}/* hide old CSS chevron */
 .gap-card-questions{padding:12px 16px 14px;display:flex;flex-direction:column;gap:10px}
-.ask-item{background:#fafcf9;border:1px solid #e8ede9;border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.ask-item{background:#fafcf9;border:1px solid #e8ede9;border-radius:8px;padding:14px 16px;display:flex;flex-direction:row;align-items:center;gap:12px}.ask-item .ask-question{flex:1;margin:0}
 .ask-gaps{display:flex;flex-direction:column;gap:8px}
 /* Multi-symptom dialog */
 .form-hint{font-size:13px;color:#9aaa94;margin:-4px 0 8px}
