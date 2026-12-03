@@ -139,9 +139,11 @@ async function scrapeText(url, ms = 4000) {
 // Google Places API (New) — gets website, phone, hours, rating for a provider
 async function googlePlacesEnrich(name, city, state) {
   const apiKey = process.env.GOOGLE_PLACES_KEY;
-  if (!apiKey) return null;
+  if (!apiKey) { console.error('[Places] GOOGLE_PLACES_KEY not set!'); return null; }
   try {
     // Step 1: Text Search (New API)
+    const textQuery = `${name} ${city} ${state}`;
+    console.log('[Places] Searching:', textQuery);
     const searchRes = await fetch('https://places.googleapis.com/v1/places:searchText', {
       method: 'POST',
       signal: AbortSignal.timeout(8000),
@@ -150,14 +152,16 @@ async function googlePlacesEnrich(name, city, state) {
         'X-Goog-Api-Key': apiKey,
         'X-Goog-FieldMask': 'places.id,places.rating,places.userRatingCount',
       },
-      body: JSON.stringify({ textQuery: `${name} ${city} ${state}`, maxResultCount: 1 }),
+      body: JSON.stringify({ textQuery, maxResultCount: 1 }),
     });
+    const rawText = await searchRes.text();
     if (!searchRes.ok) {
-      console.error('[Places] Text Search failed:', searchRes.status, await searchRes.text());
+      console.error('[Places] Text Search failed:', searchRes.status, rawText);
       return null;
     }
-    const searchData = await searchRes.json();
-    if (!searchData.places?.length) return null;
+    const searchData = JSON.parse(rawText);
+    console.log('[Places] Raw response:', rawText.slice(0, 300));
+    if (!searchData.places?.length) { console.log('[Places] No places found for:', textQuery); return null; }
     const place = searchData.places[0];
     const placeId = place.id;
     const rating = place.rating ?? null;
