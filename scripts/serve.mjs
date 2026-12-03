@@ -143,7 +143,6 @@ async function googlePlacesEnrich(name, city, state) {
   try {
     // Step 1: Text Search (New API)
     const textQuery = `${name} ${city} ${state}`;
-    console.log('[Places] Searching:', textQuery);
     const searchRes = await fetch('https://places.googleapis.com/v1/places:searchText', {
       method: 'POST',
       signal: AbortSignal.timeout(8000),
@@ -160,7 +159,6 @@ async function googlePlacesEnrich(name, city, state) {
       return null;
     }
     const searchData = JSON.parse(rawText);
-    console.log('[Places] Raw response:', rawText.slice(0, 300));
     if (!searchData.places?.length) { console.log('[Places] No places found for:', textQuery); return null; }
     const place = searchData.places[0];
     const placeId = place.id;
