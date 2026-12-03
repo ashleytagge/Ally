@@ -162,11 +162,6 @@ http.createServer(async (req, res) => {
         if (!seenIds.has(pl.id)) { seenIds.add(pl.id); places.push(pl); }
       }
       if (!places.length) throw new Error(`No providers found for ${specialty} in ${city}, ${state}`);
-      console.log(`[DEBUG] specialty results: ${specialtyPlaces.length}, primary care results: ${primaryPlaces.length}, after dedup: ${places.length}`);
-      const primaryCareIds = new Set(primaryPlaces.map(p => p.id));
-      const specialtyIds = new Set(specialtyPlaces.map(p => p.id));
-      const overlap = [...primaryCareIds].filter(id => specialtyIds.has(id)).length;
-      console.log(`[DEBUG] overlap between searches: ${overlap}, unique primary care: ${primaryPlaces.length - overlap}`);
       const cappedPlaces = places.slice(0, 15);
 
       // 2. Reference coordinates for distance calculation
