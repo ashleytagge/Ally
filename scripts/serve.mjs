@@ -160,7 +160,7 @@ http.createServer(async (req, res) => {
         throw new Error(`No providers found for ${specialty} in ${city}, ${state}`);
       }
       // Reserve 10 slots for specialty, 5 guaranteed slots for primary/family care
-      const specialtyCapped = specialtyPlaces.slice(0, 10);
+      const specialtyCapped = specialtyPlaces.slice(0, 7);
       const specialtyIdSet = new Set(specialtyCapped.map(p => p.id));
       // Merge primary + family care, dedup against each other and specialty pool
       const pcSeen = new Set(specialtyIdSet);
@@ -168,7 +168,7 @@ http.createServer(async (req, res) => {
       for (const pl of [...primaryPlaces, ...familyPlaces]) {
         if (!pcSeen.has(pl.id)) { pcSeen.add(pl.id); pcPlaces.push(pl); }
       }
-      const cappedPlaces = [...specialtyCapped, ...pcPlaces.slice(0, 5)];
+      const cappedPlaces = [...specialtyCapped, ...pcPlaces.slice(0, 3)];
 
       // 2. Reference coordinates for distance calculation
       const ref = CITY_COORDS[city] || { lat: 40.7608, lng: -111.8910 };
