@@ -162,12 +162,13 @@ http.createServer(async (req, res) => {
         if (!seenIds.has(pl.id)) { seenIds.add(pl.id); places.push(pl); }
       }
       if (!places.length) throw new Error(`No providers found for ${specialty} in ${city}, ${state}`);
+      const cappedPlaces = places.slice(0, 15);
 
       // 2. Reference coordinates for distance calculation
       const ref = CITY_COORDS[city] || { lat: 40.7608, lng: -111.8910 };
 
       // 3. Scrape websites in parallel (for insurance detection)
-      const enriched = await Promise.all(places.map(async pl => {
+      const enriched = await Promise.all(cappedPlaces.map(async pl => {
         const website = pl.websiteUri || null;
         const siteText = await scrapeText(website);
         const loc = pl.location || {};
@@ -182,7 +183,7 @@ http.createServer(async (req, res) => {
         const name = pl.displayName?.text || '(unnamed)';
         const hours = pl.regularOpeningHours?.weekdayDescriptions?.join(' | ') || null;
         return [
-          `Provider ${i + 1}:`,
+          `Provider ${i + 1} (id: ${pl.id}):`,
           `  Name: ${name}`,
           `  Address: ${pl.formattedAddress || 'unknown'}`,
           `  Phone: ${pl.nationalPhoneNumber || 'unknown'}`,
@@ -197,7 +198,7 @@ http.createServer(async (req, res) => {
       const FIND_CARE_SYSTEM = `You are Ally's Find Care agent. You have REAL data from Google Places plus scraped website content. Format these into Ally's provider objects.
 
 RULES — Places data is ground truth for all factual fields:
-- id: "places-{index}" using the provider number (e.g. "places-1", "places-2")
+- id: Copy the id value from "Provider N (id: ...)" exactly as given — do not change it
 - name: Copy EXACTLY from "Name:" in the data
 - address: Copy EXACTLY from "Address:" in the data
 - phone: Copy EXACTLY from "Phone:" in the data
@@ -222,16 +223,18 @@ RULES — Places data is ground truth for all factual fields:
 Sort by distanceMiles ascending. Include ALL providers from the data provided.
 
 ALWAYS respond with valid JSON only — no markdown, no explanation:
-{"providers":[{"id":"places-1","name":"...","specialty":"...","type":"clinic","address":"...","phone":"...","fax":null,"email":null,"hours":null,"distanceMiles":0.0,"insurance":{"status":"verify","note":"Call to verify network status"},"providers":[],"languages":["English"],"rating":null,"reviewCount":null,"website":null,"bookingUrl":null,"bookingNote":"Call to schedule"}],"meta":{"condition":"...","insurance":"...","location":"...","summary":"..."}}`;
+{"providers":[{"id":"ChIJ...","name":"...","specialty":"...","type":"clinic","address":"...","phone":"...","fax":null,"email":null,"hours":null,"distanceMiles":0.0,"insurance":{"status":"verify","note":"Call to verify network status"},"providers":[],"languages":["English"],"rating":null,"reviewCount":null,"website":null,"bookingUrl":null,"bookingNote":"Call to schedule"}],"meta":{"condition":"...","insurance":"...","location":"...","summary":"..."}}`;
 
       const userMsg = `Patient profile:\n- Condition: ${profile.condition || 'autoimmune condition'}\n- Insurance: ${profile.insurance || 'unknown'}\n- Location: ${locStr}\n\nGoogle Places providers:\n${providerContext}`;
 
       const result = await callAnthropic(FIND_CARE_SYSTEM, userMsg);
 
-      // 5. Direct merge of Places factual data — never trust Claude for these
+      // 5. Direct merge of Places factual data by place id — never trust Claude for these
+      const enrichedById = {};
+      enriched.forEach(e => { enrichedById[e.pl.id] = e; });
       if (Array.isArray(result.providers)) {
-        result.providers = result.providers.map((p, i) => {
-          const e = enriched[i];
+        result.providers = result.providers.map(p => {
+          const e = enrichedById[p.id];
           if (!e) return p;
           const pl = e.pl;
           return {
@@ -244,7 +247,7 @@ ALWAYS respond with valid JSON only — no markdown, no explanation:
             reviewCount: pl.userRatingCount ?? p.reviewCount ?? null,
             hours: pl.regularOpeningHours?.weekdayDescriptions?.join(' | ') || p.hours || null,
             distanceMiles: e.distanceMiles ?? p.distanceMiles,
-            placeId: pl.id || p.placeId || null,
+            placeId: pl.id || null,
           };
         });
       }
