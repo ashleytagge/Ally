@@ -46,6 +46,7 @@ ALWAYS respond with valid JSON only — no markdown, no explanation, no extra te
       ],
       "languages": ["English"],
       "rating": 4.7,
+      "website": "https://real-clinic-website.com or null",
       "bookingNote": "Requires referral; call to schedule"
     }
   ],

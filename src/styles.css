@@ -360,3 +360,4 @@ details[open]>.gap-card-summary .gap-chevron{transform:rotate(180deg)}
 
 .call-to-book-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .call-phone-number{font-size:15px;font-weight:500;color:#2c4a37;letter-spacing:.01em}
+.detail-action-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
