@@ -466,7 +466,7 @@ function showAddTreatmentDialog(editId = null) {
       function statusLabel(v) { return v === 'working' ? 'Working' : v === 'partial' ? 'Somewhat' : v === 'not-working' ? 'Not working' : 'Too early'; }
 
       function syncData() {
-        dataField.value = JSON.stringify([...staged.entries()].map(([name, d]) => ({ name, type: d.type, status: d.status, sideEffects: d.sideEffects || false })));
+        dataField.value = JSON.stringify([...staged.entries()].map(([name, d]) => ({ name, type: d.type, status: d.status, sideEffects: d.sideEffects || false, sideEffectsDetail: d.sideEffectsDetail || '' })));
       }
 
       function renderStaged() {
@@ -475,17 +475,24 @@ function showAddTreatmentDialog(editId = null) {
         submitBtn.textContent = staged.size > 1 ? `Add ${staged.size} treatments` : staged.size === 1 ? 'Add treatment' : 'Add treatments';
         stagedList.innerHTML = [...staged.entries()].map(([name, d]) => `
           <div class="symptom-staged-item treat-staged-item" data-staged-name="${escape(name)}">
-            <span class="staged-name">${escape(name)}</span>
-            <div class="treat-staged-controls">
-              <select class="treat-type-sel" data-treat-name="${escape(name)}">
-                ${types.map(t => `<option value="${t}"${d.type===t?' selected':''}>${t==='Lifestyle'?'Lifestyle change':t}</option>`).join('')}
-              </select>
-              <div class="staged-sev-picker treat-status-picker">
-                ${['working','partial','not-working','unknown'].map(v => `<button class="staged-sev-btn${d.status===v?' active':''}" type="button" data-status-name="${escape(name)}" data-status-val="${v}">${statusLabel(v)}</button>`).join('')}
-              </div>
-              <label class="treat-side-effects-toggle"><input type="checkbox" data-se-name="${escape(name)}" ${d.sideEffects?'checked':''}> Side effects</label>
+            <div class="treat-staged-header">
+              <span class="staged-name">${escape(name)}</span>
+              <button class="icon-button" type="button" data-untreat="${escape(name)}" aria-label="Remove ${escape(name)}">${icon('close')}</button>
             </div>
-            <button class="icon-button" type="button" data-untreat="${escape(name)}" aria-label="Remove ${escape(name)}">${icon('close')}</button>
+            <div class="treat-staged-dropdowns">
+              <label class="treat-sel-label">Type
+                <select class="treat-type-sel" data-treat-name="${escape(name)}">
+                  ${types.map(t => `<option value="${t}"${d.type===t?' selected':''}>${t==='Lifestyle'?'Lifestyle change':t}</option>`).join('')}
+                </select>
+              </label>
+              <label class="treat-sel-label">Status
+                <select class="treat-status-sel" data-status-sel-name="${escape(name)}">
+                  ${[['working','Working'],['partial','Somewhat'],['not-working','Not working'],['unknown','Too early']].map(([v,l]) => `<option value="${v}"${d.status===v?' selected':''}>${l}</option>`).join('')}
+                </select>
+              </label>
+              <label class="treat-side-effects-toggle treat-se-inline"><input type="checkbox" data-se-name="${escape(name)}" ${d.sideEffects?'checked':''}> Side effects</label>
+            </div>
+            ${d.sideEffects ? `<input class="treat-se-detail" type="text" placeholder="Describe side effects (e.g. nausea, fatigue)" data-se-detail="${escape(name)}" value="${escape(d.sideEffectsDetail||'')}" autocomplete="off">` : ''}
           </div>`).join('');
       }
 
@@ -494,7 +501,7 @@ function showAddTreatmentDialog(editId = null) {
           staged.delete(name);
           document.querySelector(`.symptom-toggle-chip[data-treat-name="${CSS.escape(name)}"]`)?.classList.remove('active');
         } else {
-          staged.set(name, { type: 'Medication', status: 'unknown', sideEffects: false });
+          staged.set(name, { type: 'Medication', status: 'unknown', sideEffects: false, sideEffectsDetail: '' });
           document.querySelector(`.symptom-toggle-chip[data-treat-name="${CSS.escape(name)}"]`)?.classList.add('active');
         }
         renderStaged();
@@ -508,7 +515,7 @@ function showAddTreatmentDialog(editId = null) {
       document.getElementById('treatment-add-custom').addEventListener('click', () => {
         const inp = document.getElementById('treatment-custom-input');
         const name = inp.value.trim();
-        if (name && !staged.has(name)) { staged.set(name, { type: 'Medication', status: 'unknown', sideEffects: false }); renderStaged(); }
+        if (name && !staged.has(name)) { staged.set(name, { type: 'Medication', status: 'unknown', sideEffects: false, sideEffectsDetail: '' }); renderStaged(); }
         inp.value = '';
       });
 
@@ -523,20 +530,27 @@ function showAddTreatmentDialog(editId = null) {
           syncData();
           return;
         }
+        const statusSel = e.target.closest('.treat-status-sel');
+        if (statusSel && staged.has(statusSel.dataset.statusSelName)) {
+          staged.get(statusSel.dataset.statusSelName).status = statusSel.value;
+          syncData();
+          return;
+        }
         const seCb = e.target.closest('[data-se-name]');
         if (seCb && staged.has(seCb.dataset.seName)) {
           staged.get(seCb.dataset.seName).sideEffects = seCb.checked;
+          if (!seCb.checked) staged.get(seCb.dataset.seName).sideEffectsDetail = '';
+          renderStaged();
+          return;
+        }
+        const seDetail = e.target.closest('[data-se-detail]');
+        if (seDetail && staged.has(seDetail.dataset.seDetail)) {
+          staged.get(seDetail.dataset.seDetail).sideEffectsDetail = seDetail.value;
           syncData();
         }
       });
 
       stagedList.addEventListener('click', e => {
-        const statusBtn = e.target.closest('[data-status-name]');
-        if (statusBtn && staged.has(statusBtn.dataset.statusName)) {
-          staged.get(statusBtn.dataset.statusName).status = statusBtn.dataset.statusVal;
-          renderStaged();
-          return;
-        }
         const removeBtn = e.target.closest('[data-untreat]');
         if (removeBtn) {
           staged.delete(removeBtn.dataset.untreat);
@@ -835,8 +849,8 @@ document.addEventListener('submit', event => {
     } else {
       // Add mode: multi-item from staged list
       const items = JSON.parse(fd.treatmentData || '[]');
-      items.forEach(({ name, type, status, sideEffects }) => {
-        if (name?.trim()) session.treatments.push({ id: crypto.randomUUID(), name: name.trim(), type: type || 'Medication', status: status || 'unknown', sideEffects: !!sideEffects, sideEffectsDetail: '', addedAt: Date.now(), statusHistory: [] });
+      items.forEach(({ name, type, status, sideEffects, sideEffectsDetail }) => {
+        if (name?.trim()) session.treatments.push({ id: crypto.randomUUID(), name: name.trim(), type: type || 'Medication', status: status || 'unknown', sideEffects: !!sideEffects, sideEffectsDetail: sideEffectsDetail?.trim() || '', addedAt: Date.now(), statusHistory: [] });
       });
     }
     persist(); dialog.close(); navigate('dashboard');
