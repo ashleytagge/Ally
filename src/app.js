@@ -506,7 +506,7 @@ function showAddTreatmentDialog(editId = null) {
       const stagedList = document.getElementById('treatment-staged-list');
       const submitBtn = document.getElementById('treatment-submit-btn');
 
-      function statusLabel(v) { return v === 'working' ? 'Working' : v === 'partial' ? 'Somewhat' : v === 'not-working' ? 'Not working' : 'Too early'; }
+      function statusLabel(v) { return v === 'working' ? 'Working' : v === 'partial' ? 'Somewhat' : v === 'not-working' ? 'Not working' : 'Too early to tell'; }
 
       function syncData() {
         dataField.value = JSON.stringify([...staged.entries()].map(([name, d]) => ({ name, type: d.type, status: d.status, sideEffects: d.sideEffects || false, sideEffectsDetail: d.sideEffectsDetail || '' })));
@@ -528,9 +528,9 @@ function showAddTreatmentDialog(editId = null) {
                   ${types.map(t => `<option value="${t}"${d.type===t?' selected':''}>${t==='Lifestyle'?'Lifestyle change':t}</option>`).join('')}
                 </select>
               </label>
-              <label class="treat-sel-label">Status
+              <label class="treat-sel-label">Impact
                 <select class="treat-status-sel" data-status-sel-name="${escape(name)}">
-                  ${[['working','Working'],['partial','Somewhat'],['not-working','Not working'],['unknown','Too early']].map(([v,l]) => `<option value="${v}"${d.status===v?' selected':''}>${l}</option>`).join('')}
+                  ${[['working','Working'],['partial','Somewhat'],['not-working','Not working'],['unknown','Too early to tell']].map(([v,l]) => `<option value="${v}"${d.status===v?' selected':''}>${l}</option>`).join('')}
                 </select>
               </label>
               <label class="treat-side-effects-toggle treat-se-inline"><input type="checkbox" data-se-name="${escape(name)}" ${d.sideEffects?'checked':''}> Side effects</label>

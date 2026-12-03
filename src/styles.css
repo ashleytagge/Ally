@@ -329,7 +329,7 @@ details[open]>.gap-card-summary .gap-chevron{transform:rotate(180deg)}
 .treat-staged-header .staged-name{font-size:13px;font-weight:600;color:#2c4a37}
 .treat-staged-dropdowns{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;width:100%}
 .treat-sel-label{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:600;color:#6b8f71;text-transform:uppercase;letter-spacing:.04em}
-.treat-type-sel,.treat-status-sel{font-size:13px;padding:6px 10px;border:1px solid #dde8d5;border-radius:6px;background:#fff;color:#2c4a37;cursor:pointer;min-width:140px}
+.treat-type-sel,.treat-status-sel{font-size:13px;padding:6px 10px;border:1px solid #dde8d5;border-radius:6px;background:#fff;color:#2c4a37;cursor:pointer;min-width:160px}
 .treat-side-effects-toggle{font-size:12px;color:#6b8f71;display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
 .treat-side-effects-toggle input{accent-color:#2c4a37;cursor:pointer}
 .treat-se-inline{padding-bottom:6px}
