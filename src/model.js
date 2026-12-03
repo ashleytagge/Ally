@@ -20,7 +20,7 @@ export function findProviders(profile, filters, savedOnly = null) {
     .filter(p => !filters.specialty || p.specialty === filters.specialty)
     .filter(p => !networkOnly || networkLabel(p, profile) === 'Sample plan match')
     .filter(p => Number.isFinite(distanceLimit) ? distance(p, profile) <= distanceLimit : true)
-    .filter(p => (p.rating || 0) >= ratingMin))
+    .filter(p => (p.rating || 0) >= ratingMin)
     .filter(p => Number.isFinite(availabilityLimit) ? p.days <= availabilityLimit : true)
     .sort((a, b) => filters.sort === 'distance' ? distance(a, profile) - distance(b, profile) : filters.sort === 'availability' ? a.days - b.days : Number(b.plans.includes(profile.insurance)) - Number(a.plans.includes(profile.insurance)) || a.days - b.days);
 }
