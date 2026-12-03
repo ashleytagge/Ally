@@ -136,6 +136,40 @@ async function scrapeText(url, ms = 4000) {
 }
 
 
+// Google Places API — gets website, phone, hours, rating for a provider
+async function googlePlacesEnrich(name, city, state) {
+  const apiKey = process.env.GOOGLE_PLACES_KEY;
+  if (!apiKey) return null;
+  try {
+    const q = encodeURIComponent(`${name} ${city} ${state}`);
+    const searchRes = await fetch(
+      `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${q}&key=${apiKey}`,
+      { signal: AbortSignal.timeout(6000) }
+    );
+    if (!searchRes.ok) return null;
+    const searchData = await searchRes.json();
+    if (!searchData.results?.length) return null;
+    const place = searchData.results[0];
+    const placeId = place.place_id;
+    const rating = place.rating ?? null;
+    const reviewCount = place.user_ratings_total ?? null;
+    const fields = 'website,formatted_phone_number,opening_hours';
+    const detailRes = await fetch(
+      `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=${fields}&key=${apiKey}`,
+      { signal: AbortSignal.timeout(6000) }
+    );
+    if (!detailRes.ok) return { rating, reviewCount };
+    const detail = (await detailRes.json()).result || {};
+    return {
+      website: detail.website || null,
+      phone: detail.formatted_phone_number || null,
+      hours: detail.opening_hours?.weekday_text?.join(' | ') || null,
+      rating,
+      reviewCount,
+    };
+  } catch { return null; }
+}
+
 // --- Agent 2 system prompt ---
 // This prompt and endpoint are intentionally independent of Agent 1.
 const AGENT2_SYSTEM = `You are a healthcare appointment availability assistant.
@@ -234,21 +268,29 @@ http.createServer(async (req, res) => {
       npiResults = npiResults.slice(0, 10);
       if (npiResults.length === 0) throw new Error(`No providers found for ${taxonomies[0]} in ${city}, ${state}`);
 
-      // 2. For each clinic: NPI endpoints first, then DDG search, then scrape — all parallel
+      // 2. For each clinic: Google Places (website/rating/hours/phone) + NPI site scrape — all parallel
       const enriched = await Promise.all(npiResults.map(async r => {
         const orgName = r.basic?.organization_name || '';
         const npiSite = npiWebsite(r);
-        const websiteUrl = npiSite || await ddgSearchWebsite(orgName, city, state);
-        const siteText = await scrapeText(websiteUrl);
-        return { r, websiteUrl, siteText };
+        const [places, siteText] = await Promise.all([
+          googlePlacesEnrich(orgName, city, state),
+          scrapeText(npiSite),
+        ]);
+        const websiteUrl = places?.website || npiSite || null;
+        return { r, websiteUrl, siteText, places };
       }));
 
       // 3. Build combined NPI + website context for Claude
-      const providerContext = enriched.map(({ r, websiteUrl, siteText }) => {
+      const providerContext = enriched.map(({ r, websiteUrl, siteText, places }) => {
         const base = npiToSummaryLine(r);
         const urlPart = websiteUrl ? `\n  Website: ${websiteUrl}` : '';
+        const placesPart = places ? [
+          places.rating != null ? `\n  Google rating: ${places.rating} (${places.reviewCount ?? '?'} reviews)` : '',
+          places.phone ? `\n  Google phone: ${places.phone}` : '',
+          places.hours ? `\n  Google hours: ${places.hours}` : '',
+        ].join('') : '';
         const textPart = siteText ? `\n  Website content (extract hours/doctors/insurance/booking from this): "${siteText}"` : '';
-        return base + urlPart + textPart;
+        return base + urlPart + placesPart + textPart;
       }).join('\n\n');
 
       const FIND_CARE_SYSTEM = `You are Ally's Find Care agent. You have REAL, VERIFIED data from the US NPI Registry plus scraped website content. Format these into Ally's provider objects.
@@ -257,11 +299,11 @@ RULES — NPI is ground truth for identity; website content is ground truth for 
 - id: "npi-{NPI_number}"
 - name: Copy organization name EXACTLY from NPI data
 - address: Copy EXACTLY from NPI data
-- phone: Use phone from website content if present (often more complete); otherwise copy from NPI
+- phone: Use "Google phone" from the data if present (most reliable); otherwise use phone from website content; otherwise copy from NPI
 - fax: Copy from NPI or null
 - specialty: Expand the taxonomy (e.g. "Endocrinology", "Rheumatology & Autoimmune")
 - type: "clinic" for multi-provider groups, "specialist" for single-specialty, "functional" for integrative/holistic, "support" for support groups
-- hours: Extract from website content ONLY if clearly stated; otherwise null
+- hours: Use "Google hours" from the data if present; otherwise extract from website content if clearly stated; otherwise null
 - distanceMiles: Estimate from city center
 - insurance: Determine status by checking website content against the patient's insurance:
   * If the patient's insurer name appears in the website content (fuzzy match — "Blue Cross", "BCBS", "BlueCross Blue Shield" all match "Blue Cross Blue Shield"; "United", "UHC", "UnitedHealthcare" all match "United"; etc.) → status = "in_network", note = "Listed on provider website · Call to confirm your specific plan is covered"
@@ -269,7 +311,7 @@ RULES — NPI is ground truth for identity; website content is ground truth for 
   * If the website has no insurance information at all → status = "verify", note = "No insurance info on website · Call to verify network status"
 - providers: Extract individual doctor names and roles from website content ONLY — do NOT invent names. If the website lists no doctors, return []
 - website: Use the website URL provided if present; otherwise null
-- rating: null — never invent ratings
+- rating: Use the "Google rating" value from the data if present (e.g. 4.3); otherwise null. Never invent ratings.
 - languages: Extract from website if mentioned; otherwise ["English"]
 - bookingUrl: If the website content contains a direct booking link, extract the full URL. Look for: Zocdoc, MyChart, Healow, athenahealth, drchrono, AdvancedMD, "book online", "schedule online", "request an appointment", "schedule a visit" with a URL nearby. Return the full https:// URL or null if none found.
 - bookingNote: "Book online" if bookingUrl was found, otherwise "Call to schedule"
