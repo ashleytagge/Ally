@@ -346,6 +346,27 @@ ALWAYS respond with valid JSON only — no markdown, no explanation:
       const userMsg = `Patient profile:\n- Condition: ${profile.condition || 'autoimmune condition'}\n- Insurance: ${profile.insurance || 'unknown'}\n- Location: ${locStr}\n\nVERIFIED NPI Registry providers (copy name/address exactly; extract all details from website content):\n${providerContext}`;
 
       const result = await callAnthropic(FIND_CARE_SYSTEM, userMsg);
+
+      // Merge Places data directly — don't trust Claude to relay factual fields
+      const placesByNpi = {};
+      enriched.forEach(({ r, places, websiteUrl }) => {
+        placesByNpi[`npi-${r.number}`] = { places, websiteUrl };
+      });
+      if (Array.isArray(result.providers)) {
+        result.providers = result.providers.map(p => {
+          const e = placesByNpi[p.id];
+          if (!e) return p;
+          return {
+            ...p,
+            rating: e.places?.rating ?? p.rating ?? null,
+            reviewCount: e.places?.reviewCount ?? p.reviewCount ?? null,
+            website: e.websiteUrl || p.website || null,
+            phone: e.places?.phone || p.phone || null,
+            hours: e.places?.hours || p.hours || null,
+          };
+        });
+      }
+
       result.meta = { condition: profile.condition, insurance: profile.insurance, location: locStr, ...result.meta };
 
       res.setHeader('Content-Type', 'application/json');
