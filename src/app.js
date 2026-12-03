@@ -671,14 +671,13 @@ function showAgentProvider(id) {
         }).join('')}</div></div>`
       : `<div class="why-box"><strong>No verified openings found</strong><p>Agent 2 could not verify a self-bookable opening. Call the provider before scheduling.</p></div>`;
   }
-  showDialog(`<span class="eyebrow">HEALTHCARE PROVIDER</span>
+  showDialog(`
     <div class="detail-heading" style="margin-bottom:1rem">
       <h2 style="margin:0">${escape(p.name)}</h2>
       <p style="margin:.25rem 0 0">${escape(p.specialty)}</p>
     </div>
     ${p.address ? `<p>${escape(p.address)}</p>` : ''}
     <dl class="detail-facts">
-      <div><dt>Booking</dt><dd>${p.bookingUrl && /^https?:\/\//.test(p.bookingUrl) ? `<a href="${escape(p.bookingUrl)}" target="_blank" rel="noopener noreferrer">Book online ↗</a>` : 'Call to schedule'}</dd></div>
       <div><dt>Insurance</dt><dd><small>${escape(p.insurance.note || 'Call to verify network status')}</small></dd></div>
       <div><dt>Distance</dt><dd>~${p.distanceMiles} miles</dd></div>
       ${p.phone ? `<div><dt>Phone</dt><dd>${escape(p.phone)}</dd></div>` : ''}
@@ -694,8 +693,7 @@ function showAgentProvider(id) {
         ${p.phone && p.bookingUrl && /^https?:\/\//.test(p.bookingUrl) ? `<a class="secondary" href="tel:${escape(p.phone)}">Call instead ${icon('arrow')}</a>` : ''}
         ${p.website ? `<a class="secondary" href="${escape(p.website)}" target="_blank" rel="noopener noreferrer">View website ${icon('external')}</a>` : ''}
       </div>
-    </div>
-    <p class="small muted" style="margin-top:1rem">AI-generated results. Agent 2 may return only publicly listed openings. Always verify insurance, availability, referral requirements, and the booking link before scheduling.</p>`);
+    </div>`);
 }
 
 // Delegated events keep repeated cards and dialogs consistent without a UI framework.
