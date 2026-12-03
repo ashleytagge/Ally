@@ -24,6 +24,28 @@ let resourceQuery = '';
 let resourceTopic = 'all';
 const aiCache = {};
 let searchSuggestions = [];
+const LOADING_MSGS = [
+  'Ally AI is finding care options for you…',
+  'Searching for specialists near you…',
+  'Matching providers to your diagnosis…',
+  'Looking for highly rated care in your area…',
+  'Checking which providers accept your insurance…',
+  'Reviewing options tailored to your needs…',
+  'Almost there — gathering your results…',
+];
+let _loadingMsgIdx = 0;
+let _loadingInterval = null;
+function startLoadingMessages() {
+  _loadingMsgIdx = 0;
+  clearInterval(_loadingInterval);
+  _loadingInterval = setInterval(() => {
+    const el = document.getElementById('provider-loading-msg');
+    if (!el) { clearInterval(_loadingInterval); return; }
+    _loadingMsgIdx = (_loadingMsgIdx + 1) % LOADING_MSGS.length;
+    el.textContent = LOADING_MSGS[_loadingMsgIdx];
+  }, 2800);
+}
+function stopLoadingMessages() { clearInterval(_loadingInterval); }
 let askDoctorState = 'idle'; // 'idle' | 'loading' | 'done' | 'error'
 let askDoctorResults = null;
 let askDoctorError = null;
@@ -85,8 +107,10 @@ async function fetchAIForCondition(cond) {
   if (existing && (existing.loading || existing.results)) return;
   aiCache[cond] = { results: null, loading: true, error: null };
   render();
+  startLoadingMessages();
   try {
     const results = await askAlly({ ...session.profile, condition: cond });
+    stopLoadingMessages();
     aiCache[cond] = { results, loading: false, error: null };
     if (results?.providers?.length) {
       const seen = new Set(); const sugs = [];
@@ -96,6 +120,7 @@ async function fetchAIForCondition(cond) {
       searchSuggestions = sugs;
     }
   } catch (err) {
+    stopLoadingMessages();
     aiCache[cond] = { results: null, loading: false, error: err.message };
     console.error('Agent 1:', err);
   }
@@ -224,7 +249,7 @@ function providerResults() {
   const activeDiag = (view !== 'saved' && filters.diagnosis !== 'all') ? filters.diagnosis : null;
   const aiS = getAIState(activeDiag || undefined);
   if (view !== 'saved' && aiS.loading) {
-    return '<div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p>Ally is finding care options for you…</p></div>';
+    return '<div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p id="provider-loading-msg">' + LOADING_MSGS[0] + '</p></div>';
   }
   if (view !== 'saved' && aiS.results) {
     let list = aiS.results.providers;
