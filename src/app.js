@@ -29,9 +29,8 @@ const LOADING_MSGS = [
   'Searching for specialists near you…',
   'Matching providers to your diagnosis…',
   'Looking for highly rated care in your area…',
-  'Checking which providers accept your insurance…',
   'Reviewing options tailored to your needs…',
-  'Almost there — gathering your results…',
+  'Almost there, gathering your results…',
 ];
 let _loadingMsgIdx = 0;
 let _loadingInterval = null;
