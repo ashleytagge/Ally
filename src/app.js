@@ -632,7 +632,7 @@ function agentProviderCard(p, compact = false) {
     </div>
     ${!compact && p.providers && p.providers.length ? `<p class="why">Providers: ${p.providers.slice(0, 3).map(pr => escape(pr.name)).join(' · ')}</p>` : ''}
     <div class="provider-bottom">
-      <span></span>
+      ${p.website ? `<a class="text-button" href="${escape(p.website)}" target="_blank" rel="noopener noreferrer">View website ${icon('external')}</a>` : '<span></span>'}
       <button class="text-button" data-agent-provider="${escape(p.id)}">View details ${icon('arrow')}</button>
     </div>
   </article>`;
