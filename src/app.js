@@ -606,33 +606,36 @@ async function showFindAidDialog(treatmentName) {
 // --- Agent 1 provider rendering ---
 function agentProviderCard(p, compact = false) {
   agentProviderCache[p.id] = p;
-  const hasBooking = p.bookingUrl && /^https?:\/\//i.test(p.bookingUrl);
-  const bookingBadge = hasBooking
-    ? `<a class="network match" href="${escape(p.bookingUrl)}" target="_blank" rel="noopener noreferrer">${icon('check')} Book online</a>`
-    : `<span class="network verify">${icon('clock')} Call to book</span>`;
   const words = p.name.trim().split(/\s+/);
   const initials = (words[0][0] + (words[words.length - 1][0] || '')).toUpperCase();
   const palette = ['teal', 'sage', 'rose', 'warm', 'slate'];
   const colorClass = palette[p.id.split('').reduce((a, c) => (a + c.charCodeAt(0)) & 0xff, 0) % palette.length];
   const saved = session.saved.includes(p.id);
+  // Rating badge: green ≥3.5, yellow <3.5, hidden if no rating
+  const ratingBadge = p.rating != null
+    ? `<span class="network ${p.rating >= 3.5 ? 'match' : 'verify'}">★ ${p.rating}${p.reviewCount ? ` (${p.reviewCount})` : ''}</span>`
+    : '';
+  // Clinic name: clickable if website exists
+  const nameEl = p.website
+    ? `<a href="${escape(p.website)}" target="_blank" rel="noopener noreferrer" class="provider-name-link">${escape(p.name)}</a>`
+    : escape(p.name);
   return `<article class="provider-card">
     <div class="provider-top">
       <div class="avatar ${colorClass}">${initials}</div>
       <div class="provider-name">
-        <h3>${escape(p.name)}</h3>
+        <h3>${nameEl}</h3>
         <p>${escape(p.specialty)}</p>
       </div>
       <button class="icon-button save ${saved ? 'is-saved' : ''}" data-save="${escape(p.id)}" aria-label="${saved ? 'Unsave' : 'Save'} ${escape(p.name)}" aria-pressed="${saved}">${icon('bookmark')}</button>
     </div>
     <div class="provider-facts">
-      ${p.rating ? `<span class="rating">★ ${p.rating}${p.reviewCount ? ` (${p.reviewCount})` : ''}</span>` : ''}
-      ${bookingBadge}
+      ${ratingBadge}
       <span>${icon('pin')} ~${p.distanceMiles} mi</span>
       ${p.hours ? `<span>${icon('clock')} ${escape(p.hours.split(/[,;]/)[0])}</span>` : ''}
     </div>
     ${!compact && p.providers && p.providers.length ? `<p class="why">Providers: ${p.providers.slice(0, 3).map(pr => escape(pr.name)).join(' · ')}</p>` : ''}
     <div class="provider-bottom">
-      ${p.website ? `<a class="text-button" href="${escape(p.website)}" target="_blank" rel="noopener noreferrer">View website ${icon('external')}</a>` : '<span></span>'}
+      <span></span>
       <button class="text-button" data-agent-provider="${escape(p.id)}">View details ${icon('arrow')}</button>
     </div>
   </article>`;
