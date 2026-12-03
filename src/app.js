@@ -92,7 +92,6 @@ async function fetchAIForCondition(cond) {
       const seen = new Set(); const sugs = [];
       for (const p of results.providers) {
         if (p.specialty && !seen.has(p.specialty)) { seen.add(p.specialty); sugs.push(p.specialty); }
-        if (p.name && !seen.has(p.name)) { seen.add(p.name); sugs.push(p.name); }
       }
       searchSuggestions = sugs;
     }
