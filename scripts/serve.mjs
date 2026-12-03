@@ -244,6 +244,7 @@ ALWAYS respond with valid JSON only — no markdown, no explanation:
             reviewCount: pl.userRatingCount ?? p.reviewCount ?? null,
             hours: pl.regularOpeningHours?.weekdayDescriptions?.join(' | ') || p.hours || null,
             distanceMiles: e.distanceMiles ?? p.distanceMiles,
+            placeId: pl.id || p.placeId || null,
           };
         });
       }

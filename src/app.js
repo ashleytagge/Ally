@@ -682,7 +682,7 @@ function showAgentProvider(id) {
       <div><dt>Distance</dt><dd>~${p.distanceMiles} miles</dd></div>
       ${p.phone ? `<div><dt>Phone</dt><dd>${escape(p.phone)}</dd></div>` : ''}
       ${p.hours ? `<div><dt>Hours</dt><dd>${escape(p.hours)}</dd></div>` : ''}
-      ${p.rating ? `<div><dt>Rating</dt><dd>${p.rating}★${p.reviewCount ? ` (${p.reviewCount} reviews)` : ''}</dd></div>` : ''}
+      ${p.rating ? `<div><dt>Rating</dt><dd>${p.rating}★${p.reviewCount ? ` ${p.placeId ? `<a href="https://www.google.com/maps/place/?q=place_id:${escape(p.placeId)}" target="_blank" rel="noopener noreferrer">(${p.reviewCount} reviews)</a>` : `(${p.reviewCount} reviews)`}` : ''}</dd></div>` : ''}
     </dl>
     ${p.providers && p.providers.length ? `<div class="why-box"><strong>Providers at this location</strong><ul style="margin:.5rem 0 0;padding-left:1.25rem">${p.providers.map(pr => `<li>${escape(pr.name)} · ${escape(pr.role)}</li>`).join('')}</ul></div>` : ''}
     ${p.reviews?.length ? `<div class="provider-review"><strong>Helpful review</strong><p>“${escape(p.reviews[0].text)}”</p><small>${p.reviews[0].helpful || ''} found helpful</small></div>` : ''}
