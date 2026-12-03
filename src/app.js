@@ -163,7 +163,7 @@ function dashboard() {
   const providersCard = `<section class="dash-card" id="dash-providers">
     <div class="dash-card-head"><h2>My Current Providers</h2><button class="text-button" data-action="add-provider">${icon('plus')} Add provider</button></div>
     <div class="dash-insurance"><span class="eyebrow">INSURANCE</span><strong>${escape(p.insurance)}</strong></div>
-    ${myProvs.length ? myProvs.map(pv => `<div class="dash-provider-item"><div class="dash-provider-info"><strong>${escape(pv.name)}</strong>${pv.office ? `<span class="prov-office">${escape(pv.office)}</span>` : ''}<span>${escape(pv.specialty)}${pv.inNetwork ? ' · <span class="in-network">In network</span>' : ''}</span></div><div class="dash-item-actions"><span class="dash-prov-tag">${pv.isCurrent ? 'Current' : 'Past'}</span><button class="icon-button" data-edit-provider="${escape(pv.id)}" aria-label="Edit ${escape(pv.name)}">${icon('edit')}</button><button class="icon-button" data-remove-provider="${escape(pv.id)}" aria-label="Remove ${escape(pv.name)}">${icon('close')}</button></div></div>`).join('') : `<div class="dash-empty">${icon('users')}<p>Add the doctors and specialists you're seeing or have seen.</p><button class="secondary" data-view="providers">Find care ${icon('arrow')}</button></div>`}
+    ${myProvs.length ? myProvs.map(pv => `<div class="dash-provider-item"><div class="dash-provider-info"><strong>${escape(pv.name)}</strong>${pv.office ? `<span class="prov-office">${escape(pv.office)}</span>` : ''}<span>${escape(pv.specialty)}${pv.inNetwork ? ' · <span class="in-network">In network</span>' : ''}</span></div><div class="dash-item-actions"><span class="dash-prov-tag">${pv.isCurrent ? 'Current' : 'Past'}</span><button class="icon-button" data-edit-provider="${escape(pv.id)}" aria-label="Edit ${escape(pv.name)}">${icon('edit')}</button><button class="icon-button" data-remove-provider="${escape(pv.id)}" aria-label="Remove ${escape(pv.name)}">${icon('close')}</button></div></div>`).join('') : `<div class="dash-empty">${icon('users')}<button class="secondary" data-view="providers">Find care ${icon('arrow')}</button></div>`}
   </section>`;
 
   const symptomsCard = `<section class="dash-card" id="dash-symptoms">
@@ -205,7 +205,7 @@ function savedSuggestionsPage() {
   const diagnosisFilter = filters.diagnosis || 'all';
   const visible = saved.filter(s => diagnosisFilter === 'all' || s.diagnosis === diagnosisFilter);
   const conds = Array.isArray(session.profile?.conditions) ? session.profile.conditions : [session.profile?.condition].filter(Boolean);
-  return `${pageHeading('', 'Saved questions', '', `<label class="saved-suggestion-filter">Diagnosis<select data-filter="diagnosis"><option value="all" ${diagnosisFilter === 'all' ? 'selected' : ''}>All diagnoses</option>${conds.map(c => `<option value="${escape(c)}" ${diagnosisFilter === c ? 'selected' : ''}>${escape(c)}</option>`).join('')}</select></label>`)}${visible.length ? `<div class="saved-suggestion-grid">${visible.map(s => `<article class="care-gap-card"><div><span class="gap-label">${escape(s.diagnosis || 'Your care')}</span><strong>${escape(s.title)}</strong><p>${escape(s.detail)}</p><blockquote>${escape(s.question)}</blockquote></div><button class="text-button" data-unsave-suggestion="${escape(s.id)}">${icon('close')} Remove</button></article>`).join('')}</div>` : `<div class="empty">${icon('leaf')}<h2>No saved suggestions.</h2><p>Save a care gap from your dashboard.</p><button class="secondary" data-view="dashboard">Open dashboard</button></div>`}`;
+  return `${pageHeading('', 'Saved questions', '', `<label class="saved-suggestion-filter">Diagnosis<select data-filter="diagnosis"><option value="all" ${diagnosisFilter === 'all' ? 'selected' : ''}>All diagnoses</option>${conds.map(c => `<option value="${escape(c)}" ${diagnosisFilter === c ? 'selected' : ''}>${escape(c)}</option>`).join('')}</select></label>`)}${visible.length ? `<div class="saved-suggestion-grid">${visible.map(s => `<article class="care-gap-card"><div><span class="gap-label">${escape(s.diagnosis || 'Your care')}</span><strong>${escape(s.title)}</strong><p>${escape(s.detail)}</p><blockquote>${escape(s.question)}</blockquote></div><button class="text-button" data-unsave-suggestion="${escape(s.id)}">${icon('close')} Remove</button></article>`).join('')}</div>` : `<div class="empty">${icon('leaf')}<h2>No saved questions yet.</h2><button class="secondary" data-action="go-generate-questions">Generate questions</button></div>`}`;
 }
 function providerResults() {
   const aiS = getAIState();
@@ -224,7 +224,7 @@ function providerResults() {
   if (!session.profile) return '';
   if (view === 'saved') {
     const list = findProviders({ ...session.profile, condition: focusedCondition() }, filters, session.saved);
-    return `<div class="results-toolbar"><p role="status"><strong>${list.length}</strong> saved provider${list.length === 1 ? '' : 's'}</p></div>${list.length ? `<div class="provider-grid">${list.map(p => providerCard(p)).join('')}</div>` : `<div class="empty">${icon('bookmark')}<h2>Your shortlist starts here.</h2><button class="secondary" data-action="find">Find care</button></div>`}`;
+    return `<div class="results-toolbar"><p role="status"><strong>${list.length}</strong> saved provider${list.length === 1 ? '' : 's'}</p></div>${list.length ? `<div class="provider-grid">${list.map(p => providerCard(p)).join('')}</div>` : `<div class="empty">${icon('bookmark')}<h2>Your shortlist starts here.</h2><button class="secondary" data-action="find" style="margin-top:16px">Find care</button></div>`}`;
   }
   if (aiS.error) {
     return `<div class="find-care-trigger"><p class="find-care-ready">Something went wrong finding providers. <button class="text-button" data-action="run-find-care">Try again</button></p></div>`;
@@ -466,7 +466,7 @@ function showAddTreatmentDialog(editId = null) {
       function statusLabel(v) { return v === 'working' ? 'Working' : v === 'partial' ? 'Somewhat' : v === 'not-working' ? 'Not working' : 'Too early'; }
 
       function syncData() {
-        dataField.value = JSON.stringify([...staged.entries()].map(([name, d]) => ({ name, type: d.type, status: d.status })));
+        dataField.value = JSON.stringify([...staged.entries()].map(([name, d]) => ({ name, type: d.type, status: d.status, sideEffects: d.sideEffects || false })));
       }
 
       function renderStaged() {
@@ -483,6 +483,7 @@ function showAddTreatmentDialog(editId = null) {
               <div class="staged-sev-picker treat-status-picker">
                 ${['working','partial','not-working','unknown'].map(v => `<button class="staged-sev-btn${d.status===v?' active':''}" type="button" data-status-name="${escape(name)}" data-status-val="${v}">${statusLabel(v)}</button>`).join('')}
               </div>
+              <label class="treat-side-effects-toggle"><input type="checkbox" data-se-name="${escape(name)}" ${d.sideEffects?'checked':''}> Side effects</label>
             </div>
             <button class="icon-button" type="button" data-untreat="${escape(name)}" aria-label="Remove ${escape(name)}">${icon('close')}</button>
           </div>`).join('');
@@ -493,7 +494,7 @@ function showAddTreatmentDialog(editId = null) {
           staged.delete(name);
           document.querySelector(`.symptom-toggle-chip[data-treat-name="${CSS.escape(name)}"]`)?.classList.remove('active');
         } else {
-          staged.set(name, { type: 'Medication', status: 'unknown' });
+          staged.set(name, { type: 'Medication', status: 'unknown', sideEffects: false });
           document.querySelector(`.symptom-toggle-chip[data-treat-name="${CSS.escape(name)}"]`)?.classList.add('active');
         }
         renderStaged();
@@ -507,7 +508,7 @@ function showAddTreatmentDialog(editId = null) {
       document.getElementById('treatment-add-custom').addEventListener('click', () => {
         const inp = document.getElementById('treatment-custom-input');
         const name = inp.value.trim();
-        if (name && !staged.has(name)) { staged.set(name, { type: 'Medication', status: 'unknown' }); renderStaged(); }
+        if (name && !staged.has(name)) { staged.set(name, { type: 'Medication', status: 'unknown', sideEffects: false }); renderStaged(); }
         inp.value = '';
       });
 
@@ -519,6 +520,12 @@ function showAddTreatmentDialog(editId = null) {
         const sel = e.target.closest('.treat-type-sel');
         if (sel && staged.has(sel.dataset.treatName)) {
           staged.get(sel.dataset.treatName).type = sel.value;
+          syncData();
+          return;
+        }
+        const seCb = e.target.closest('[data-se-name]');
+        if (seCb && staged.has(seCb.dataset.seName)) {
+          staged.get(seCb.dataset.seName).sideEffects = seCb.checked;
           syncData();
         }
       });
@@ -730,6 +737,7 @@ document.addEventListener('click', event => {
     case 'profile': profileForm(true); break;
     case 'about': about(); break;
     case 'find': navigate('providers'); break;
+    case 'go-generate-questions': navigate('dashboard'); askDoctorState = 'loading'; askDoctorResults = null; askDoctorError = null; render(); runAskDoctor(); break;
     case 'reset-filters': filters = initialFilters(); render(); break;
     case 'compare': showComparison(); break;
     case 'clear-compare': comparison = []; render(); break;
@@ -829,8 +837,8 @@ document.addEventListener('submit', event => {
     } else {
       // Add mode: multi-item from staged list
       const items = JSON.parse(fd.treatmentData || '[]');
-      items.forEach(({ name, type, status }) => {
-        if (name?.trim()) session.treatments.push({ id: crypto.randomUUID(), name: name.trim(), type: type || 'Medication', status: status || 'unknown', sideEffects: false, sideEffectsDetail: '', addedAt: Date.now(), statusHistory: [] });
+      items.forEach(({ name, type, status, sideEffects }) => {
+        if (name?.trim()) session.treatments.push({ id: crypto.randomUUID(), name: name.trim(), type: type || 'Medication', status: status || 'unknown', sideEffects: !!sideEffects, sideEffectsDetail: '', addedAt: Date.now(), statusHistory: [] });
       });
     }
     persist(); dialog.close(); navigate('dashboard');
