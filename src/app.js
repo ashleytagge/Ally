@@ -39,8 +39,7 @@ function startLoadingMessages() {
   _loadingInterval = setInterval(() => {
     const el = document.getElementById('provider-loading-msg');
     if (!el) { clearInterval(_loadingInterval); return; }
-    _loadingMsgIdx++;
-    if (_loadingMsgIdx >= LOADING_MSGS.length) { clearInterval(_loadingInterval); return; }
+    _loadingMsgIdx = (_loadingMsgIdx + 1 < LOADING_MSGS.length) ? _loadingMsgIdx + 1 : 1;
     el.textContent = LOADING_MSGS[_loadingMsgIdx];
   }, 2800);
 }
