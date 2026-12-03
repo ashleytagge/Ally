@@ -678,7 +678,7 @@ function showAgentProvider(id) {
     </div>
     ${p.address ? `<p>${escape(p.address)}</p>` : ''}
     <dl class="detail-facts">
-      <div><dt>Insurance</dt><dd><small>${escape(p.insurance.note || 'You'll need to call to verify this provider is in your network')}</small></dd></div>
+      <div><dt>Insurance</dt><dd><small>${escape(p.insurance.note || 'Call to verify coverage')}</small></dd></div>
       <div><dt>Distance</dt><dd>~${p.distanceMiles} miles</dd></div>
       ${p.phone ? `<div><dt>Phone</dt><dd>${escape(p.phone)}</dd></div>` : ''}
       ${p.hours ? `<div><dt>Hours</dt><dd>${escape(p.hours)}</dd></div>` : ''}
@@ -686,7 +686,6 @@ function showAgentProvider(id) {
     </dl>
     ${p.providers && p.providers.length ? `<div class="why-box"><strong>Providers at this location</strong><ul style="margin:.5rem 0 0;padding-left:1.25rem">${p.providers.map(pr => `<li>${escape(pr.name)} · ${escape(pr.role)}</li>`).join('')}</ul></div>` : ''}
     ${p.reviews?.length ? `<div class="provider-review"><strong>Helpful review</strong><p>“${escape(p.reviews[0].text)}”</p><small>${p.reviews[0].helpful || ''} found helpful</small></div>` : ''}
-    ${p.bookingNote ? `<p class="small muted" style="margin-top:1rem">${escape(p.bookingNote)}</p>` : ''}
     <div class="detail-actions">
       <div class="detail-action-row">
         ${p.bookingUrl && /^https?:\/\//.test(p.bookingUrl) ? `<a class="primary" href="${escape(p.bookingUrl)}" target="_blank" rel="noopener noreferrer">Book online ${icon('external')}</a>` : (p.phone ? `<a class="primary" href="tel:${escape(p.phone)}">Call to book ${icon('arrow')}</a>` : '')}
