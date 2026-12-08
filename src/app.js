@@ -361,7 +361,7 @@ function resourcePage() {
     cards = filtered.length ? `<div class="resource-grid">${filtered.map(r => aiResourceCard(r)).join('')}</div>` : `<p class="empty">No research found for this diagnosis.</p>`;
   }
 
-  return `${pageHeading('', 'Understanding, at your own pace.', '')}<div class="resource-notice">${icon('book')}<p>Peer-reviewed research matched to your diagnosis. These support a conversation with your care team — they do not replace medical advice.</p></div>${tabBar}<div id="resource-results">${cards}</div><section class="prepare-card"><span class="eyebrow">A CONVERSATION STARTER</span><h2>Questions you can bring to a first visit</h2><ul><li>What should I bring to my first appointment?</li><li>Do I need a referral or prior authorization?</li><li>Is this exact clinician and location in my plan's network?</li><li>What costs should I confirm with my insurer?</li><li>Who can I contact with questions after my visit?</li></ul></section>`;
+  return `${pageHeading('', 'Understanding, at your own pace.', '')}<div class="resource-notice">${icon('book')}<p>Peer-reviewed research matched to your diagnosis. These support a conversation with your care team — they do not replace medical advice.</p></div>${tabBar}<div id="resource-results">${cards}</div>`;
 }
 function aiResourceCard(r) {
   return `<a class="resource-card" href="${r.url}" target="_blank" rel="noopener noreferrer"><span class="resource-icon">${icon('book')}</span><div><span class="eyebrow">${escape(r.source)}${r.type ? ' · ' + escape(r.type) : ''}</span><h3>${escape(r.title)}</h3><p>${escape(r.summary)}</p><small>Opens in a new tab · Search results page</small></div>${icon('external')}</a>`;
