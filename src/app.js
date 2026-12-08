@@ -141,8 +141,6 @@ async function fetchAIForCondition(cond) {
 }
 function switchCondition(cond) {
   activeCondition = cond;
-  agentProviderCache = {};
-  for (const k in bookingCache) delete bookingCache[k];
   render();
 }
 function showDialog(content) { dialog.innerHTML = `<button class="icon-button dialog-close" data-action="close" aria-label="Close dialog">${icon('close')}</button>${content}`; dialog.showModal(); }
@@ -209,7 +207,7 @@ function dashboard() {
   const hasData = syms.length > 0 || treats.length > 0;
   const conds = Array.isArray(p.conditions) ? p.conditions : [p.condition];
 
-  const prefStrip = `<section class="preferences" aria-label="Your care preferences"><div class="pref-diagnoses"><span>My diagnoses</span><div class="diagnosis-pills">${conds.map(c => `<button class="diagnosis-pill${focusedCondition()===c?' active':''}" data-condition-switch="${escape(c)}">${escape(c)}</button>`).join('')}</div></div><div><span>My insurance</span><strong>${escape(p.insurance)}</strong></div><div><span>My area</span><strong>${locations[p.location].label}</strong></div></section>`;
+  const prefStrip = `<section class="preferences" aria-label="Your care preferences"><div class="pref-diagnoses"><span>My diagnoses</span><div class="diagnosis-pills">${conds.map(c => `<span class="diagnosis-label">${escape(c)}</span>`).join('')}</div></div><div><span>My insurance</span><strong>${escape(p.insurance)}</strong></div><div><span>My area</span><strong>${locations[p.location].label}</strong></div></section>`;
 
   const providersCard = `<section class="dash-card" id="dash-providers">
     <div class="dash-card-head"><h2>My Current Providers</h2><button class="text-button" data-action="add-provider">${icon('plus')} Add provider</button></div>
@@ -437,7 +435,8 @@ function renderAskGroups(results) {
   const chevron = `<svg class="gap-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4,6 8,10 12,6"/></svg>`;
   const cardsHTML = gaps.map((g, gapIdx) => {
     const qs = Array.isArray(g.questions) ? g.questions : [];
-    const header = `<div class="gap-label-row"><strong>${escape(g.title || 'Care gap')}</strong></div>`;
+    const condBadge = g.condition ? `<span class="gap-condition-badge">${escape(g.condition)}</span>` : '';
+    const header = `<div class="gap-label-row">${condBadge}<strong>${escape(g.title || 'Care gap')}</strong></div>`;
     const whyHTML = g.why ? `<p class="gap-why">${escape(g.why)}</p>` : '';
     const questionsHTML = qs.map((q, qi) => questionHTML(q, gapIdx, qi)).join('');
     return `<details class="gap-card"><summary class="gap-card-summary">${header}<span class="gap-count">${qs.length} question${qs.length !== 1 ? 's' : ''}</span>${chevron}</summary><div class="gap-card-questions">${whyHTML}${questionsHTML || '<p class="small muted" style="padding:8px 0">No questions generated for this gap.</p>'}</div></details>`;
@@ -914,7 +913,7 @@ document.addEventListener('click', event => {
       console.error('Agent 2:', err);
     });
   }
-  if (target.dataset.conditionSwitch) { switchCondition(target.dataset.conditionSwitch); }
+
   if (target.dataset.resourceTab !== undefined) { resourcesTab = target.dataset.resourceTab; render(); }
   if (target.dataset.sqTab !== undefined) { savedQuestionsTab = target.dataset.sqTab; render(); }
   if (target.dataset.book) showBooking(target.dataset.book);

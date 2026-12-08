@@ -350,6 +350,7 @@ ALWAYS respond with valid JSON only — no markdown, no explanation, no extra te
 {
   "gaps": [
     {
+      "condition": "Exact condition name from the patient's diagnosis list this gap relates to",
       "title": "3–5 word topic label drawn from the patient's actual data (e.g. 'Hydroxychloroquine & fatigue' or 'Joint pain management')",
       "why": "One short plain sentence, max 12 words, no jargon",
       "questions": [
@@ -363,6 +364,7 @@ ALWAYS respond with valid JSON only — no markdown, no explanation, no extra te
 Rules:
 - Identify 3–5 gaps total. Quality over quantity.
 - Gaps must come directly from the patient's data — no generic advice
+- condition: exactly one diagnosis from the patient's list — whichever this gap most directly relates to
 - title: 3–5 words max. A specific topic label — not a complaint or gap description. Use the patient's actual diagnosis name, medication name, or symptom name.
   - Bad: "Still tired on medication" or "No treatment plan yet" (these describe gaps, not topics)
   - Bad: "Palpitations" alone (too bare) or "Cardiovascular manifestations" (jargon)
