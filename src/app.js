@@ -24,6 +24,7 @@ let resourceQuery = '';
 let resourceTopic = 'all';
 let resourcesCache = { results: null, loading: false, error: null };
 let resourcesTab = 'all';
+let savedQuestionsTab = 'all';
 const aiCache = {};
 let searchSuggestions = [];
 const LOADING_MSGS = [
@@ -247,10 +248,39 @@ function directory() {
 }
 function savedSuggestionsPage() {
   const saved = session.savedSuggestions || [];
-  const diagnosisFilter = filters.diagnosis || 'all';
-  const visible = saved.filter(s => diagnosisFilter === 'all' || s.diagnosis === diagnosisFilter);
-  const conds = Array.isArray(session.profile?.conditions) ? session.profile.conditions : [session.profile?.condition].filter(Boolean);
-  return `${pageHeading('', 'Saved questions', '', `<label class="saved-suggestion-filter">Diagnosis<select data-filter="diagnosis"><option value="all" ${diagnosisFilter === 'all' ? 'selected' : ''}>All diagnoses</option>${conds.map(c => `<option value="${escape(c)}" ${diagnosisFilter === c ? 'selected' : ''}>${escape(c)}</option>`).join('')}</select></label>`)}${visible.length ? `<div class="saved-suggestion-grid">${visible.map(s => `<article class="care-gap-card"><div><span class="gap-label">${escape(s.diagnosis || 'Your care')}</span><strong>${escape(s.title)}</strong><p>${escape(s.detail)}</p><blockquote>${escape(s.question)}</blockquote></div><button class="text-button" data-unsave-suggestion="${escape(s.id)}">${icon('close')} Remove</button></article>`).join('')}</div>` : `<div class="empty">${icon('leaf')}<h2>No saved questions yet.</h2><button class="secondary" data-action="go-generate-questions">Generate questions</button></div>`}`;
+  const conds = session.profile ? (Array.isArray(session.profile.conditions) ? session.profile.conditions : [session.profile.condition].filter(Boolean)).filter(Boolean) : [];
+  const activeTab = savedQuestionsTab;
+  const multiDiag = conds.length > 1;
+
+  // Tab bar — only show when user has multiple diagnoses and there are saved questions
+  const tabBar = (multiDiag && saved.length) ? `<div class="resource-tabs" role="tablist">${['all', ...conds].map(t => `<button role="tab" class="resource-tab${activeTab === t ? ' active' : ''}" data-sq-tab="${escape(t)}" aria-selected="${activeTab === t}">${t === 'all' ? 'All diagnoses' : escape(t)}</button>`).join('')}</div>` : '';
+
+  let cards = '';
+  if (!saved.length) {
+    cards = `<div class="empty">${icon('leaf')}<h2>No saved questions yet.</h2><button class="secondary" data-action="go-generate-questions">Generate questions ${icon('arrow')}</button></div>`;
+  } else if (!multiDiag || activeTab !== 'all') {
+    // Single diagnosis or filtered tab — flat list
+    const visible = activeTab === 'all' ? saved : saved.filter(s => s.diagnosis === activeTab);
+    cards = visible.length
+      ? `<div class="saved-suggestion-grid">${visible.map(s => savedQuestionCard(s)).join('')}</div>`
+      : `<div class="empty">${icon('leaf')}<p>No questions saved for this diagnosis yet.</p></div>`;
+  } else {
+    // All tab with multiple diagnoses — group by diagnosis
+    const groups = {};
+    saved.forEach(s => {
+      const key = s.diagnosis || 'General';
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(s);
+    });
+    // Show known conditions first, then anything else
+    const orderedKeys = [...conds.filter(c => groups[c]), ...Object.keys(groups).filter(k => !conds.includes(k))];
+    cards = orderedKeys.map(key => `<div class="sq-group"><span class="eyebrow sq-group-label">${escape(key)}</span><div class="saved-suggestion-grid">${groups[key].map(s => savedQuestionCard(s)).join('')}</div></div>`).join('');
+  }
+
+  return `${pageHeading('', 'Saved questions', '')}${tabBar}${cards}`;
+}
+function savedQuestionCard(s) {
+  return `<article class="care-gap-card"><div><span class="gap-label">${escape(s.diagnosis || 'Your care')}</span><strong>${escape(s.title)}</strong><p>${escape(s.detail)}</p><blockquote>${escape(s.question)}</blockquote></div><button class="text-button" data-unsave-suggestion="${escape(s.id)}">${icon('close')} Remove</button></article>`;
 }
 function providerResults() {
   const activeDiag = (view !== 'saved' && filters.diagnosis !== 'all') ? filters.diagnosis : null;
@@ -858,6 +888,7 @@ document.addEventListener('click', event => {
   }
   if (target.dataset.conditionSwitch) { switchCondition(target.dataset.conditionSwitch); }
   if (target.dataset.resourceTab !== undefined) { resourcesTab = target.dataset.resourceTab; render(); }
+  if (target.dataset.sqTab !== undefined) { savedQuestionsTab = target.dataset.sqTab; render(); }
   if (target.dataset.book) showBooking(target.dataset.book);
   if (target.dataset.chipTarget) { const inp = document.getElementById(target.dataset.chipTarget); if (inp) { inp.value = target.dataset.chipValue; inp.focus(); } }
   if (target.dataset.editProvider) { showAddProviderDialog(target.dataset.editProvider); }
@@ -929,7 +960,7 @@ document.addEventListener('input', event => {
   if (event.target.id === 'resource-search') { resourceQuery = event.target.value; document.querySelector('#resource-results').innerHTML = resourceResults(); }
 });
 document.addEventListener('submit', event => {
-  if (event.target.id === 'profile-form') { event.preventDefault(); const fd = new FormData(event.target); const profileData = Object.fromEntries(fd); profileData.conditions = fd.getAll('conditions'); delete profileData.condition; if (!profileData.conditions.length) { toast('Please select at least one diagnosis.'); return; } session.profile = profileData; activeCondition = null; for (const k in aiCache) delete aiCache[k]; for (const k in bookingCache) delete bookingCache[k]; agentProviderCache = {}; comparison = []; resourcesCache = { results: null, loading: false, error: null }; resourcesTab = 'all'; persist(); dialog.close(); navigate('dashboard'); prefetchAllConditions(); }
+  if (event.target.id === 'profile-form') { event.preventDefault(); const fd = new FormData(event.target); const profileData = Object.fromEntries(fd); profileData.conditions = fd.getAll('conditions'); delete profileData.condition; if (!profileData.conditions.length) { toast('Please select at least one diagnosis.'); return; } session.profile = profileData; activeCondition = null; for (const k in aiCache) delete aiCache[k]; for (const k in bookingCache) delete bookingCache[k]; agentProviderCache = {}; comparison = []; resourcesCache = { results: null, loading: false, error: null }; resourcesTab = 'all'; savedQuestionsTab = 'all'; persist(); dialog.close(); navigate('dashboard'); prefetchAllConditions(); }
   if (event.target.id === 'booking-form') {
     event.preventDefault(); const id = event.target.dataset.id; const values = Object.fromEntries(new FormData(event.target));
     if (!session.appointments.some(a => a.id === id && a.date === values.date && a.time === values.time)) session.appointments.push({ id, ...values });
