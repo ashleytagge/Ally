@@ -1,4 +1,5 @@
 import { conditions, insurers, locations, providers, resources, demoProfile } from './data.js';
+import { fetchConditionResources } from './agentResources.js';
 import { Tour } from './tour.js';
 import { askAlly } from './agent1.js';
 import { findAppointmentSlots } from './agent2.js';
@@ -21,6 +22,8 @@ let filters = initialFilters();
 let comparison = [];
 let resourceQuery = '';
 let resourceTopic = 'all';
+let resourcesCache = { results: null, loading: false, error: null };
+let resourcesTab = 'all';
 const aiCache = {};
 let searchSuggestions = [];
 const LOADING_MSGS = [
@@ -98,7 +101,12 @@ let toastTimeout;
 function toast(message) { const el = document.querySelector('#toast'); el.textContent = message; el.classList.add('visible'); clearTimeout(toastTimeout); toastTimeout = setTimeout(() => el.classList.remove('visible'), 4000); }
 function navigate(next) {
   view = next; filters = initialFilters(); render(); window.scrollTo(0, 0); document.querySelector('h1')?.focus();
-  if (next === 'providers' && session.profile) fetchAIForCondition(focusedCondition());
+}
+function prefetchAllConditions() {
+  if (!session.profile) return;
+  const conds = Array.isArray(session.profile.conditions) ? session.profile.conditions : [session.profile.condition].filter(Boolean);
+  conds.forEach(c => fetchAIForCondition(c));
+  fetchResources();
 }
 async function fetchAIForCondition(cond) {
   if (!cond) return;
@@ -139,8 +147,8 @@ function renderKeepScroll() {
 }
 function render() {
   if (view === 'welcome') { app.innerHTML = `<div class="welcome-shell"><header class="welcome-topnav"><button class="brand" data-action="home" aria-label="ally home">${brand}</button></header><main id="main" tabindex="-1">${welcome()}</main></div>`; return; }
-  app.innerHTML = `<div class="shell"><aside class="sidebar"><button class="brand" data-action="home" aria-label="ally home">${brand}</button><div class="sidebar-caption">Your care, a little clearer.</div><nav aria-label="Main navigation">${[['dashboard', 'grid', 'My care'], ['providers', 'search', 'Find care'], ['saved', 'bookmark', 'Saved providers'], ['saved-suggestions', 'leaf', 'Saved questions'], ['resources', 'book', 'Learn about your condition']].map(([v, i, label]) => `<button data-view="${v}" ${view === v ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${v === 'saved' ? `<span class="nav-count">${session.saved.length}</span>` : v === 'saved-suggestions' ? `<span class="nav-count">${(session.savedSuggestions || []).length}</span>` : ''}</button>`).join('')}</nav><div class="sidebar-bottom"><button class="text-button" data-action="about">About this prototype ${icon('external')}</button></div></aside><div class="workspace"><header class="topbar"><div class="topbar-right"><button class="text-button topbar-edit-prefs" data-action="profile">Edit preferences</button><button class="profile-button" data-action="profile" aria-label="Edit your care preferences">${icon('leaf')}</button></button></div></header><main id="main" tabindex="-1">${view === 'dashboard' ? dashboard() : view === 'resources' ? resourcePage() : view === 'saved-suggestions' ? savedSuggestionsPage() : directory()}</main><footer><span>ally helps you navigate care. It does not provide medical advice.</span></footer></div></div>${comparison.length ? compareBar() : ''}`;
-  document.title = `ally · ${ {dashboard: 'My care', providers: 'Find care', saved: 'Saved providers', 'saved-suggestions': 'Saved questions', resources: 'Learn about your condition'}[view] }`;
+  app.innerHTML = `<div class="shell"><aside class="sidebar"><button class="brand" data-action="home" aria-label="ally home">${brand}</button><div class="sidebar-caption">Your care, a little clearer.</div><nav aria-label="Main navigation">${[['dashboard', 'grid', 'My care'], ['providers', 'search', 'Find care'], ['saved', 'bookmark', 'Saved providers'], ['saved-suggestions', 'leaf', 'Saved questions'], ['resources', 'book', 'Learn about my diagnoses']].map(([v, i, label]) => `<button data-view="${v}" ${view === v ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${v === 'saved' ? `<span class="nav-count">${session.saved.length}</span>` : v === 'saved-suggestions' ? `<span class="nav-count">${(session.savedSuggestions || []).length}</span>` : ''}</button>`).join('')}</nav><div class="sidebar-bottom"><button class="text-button" data-action="about">About this prototype ${icon('external')}</button></div></aside><div class="workspace"><header class="topbar"><div class="topbar-right"><button class="text-button topbar-edit-prefs" data-action="profile">Edit preferences</button><button class="profile-button" data-action="profile" aria-label="Edit your care preferences">${icon('leaf')}</button></button></div></header><main id="main" tabindex="-1">${view === 'dashboard' ? dashboard() : view === 'resources' ? resourcePage() : view === 'saved-suggestions' ? savedSuggestionsPage() : directory()}</main><footer><span>ally helps you navigate care. It does not provide medical advice.</span></footer></div></div>${comparison.length ? compareBar() : ''}`;
+  document.title = `ally · ${ {dashboard: 'My care', providers: 'Find care', saved: 'Saved providers', 'saved-suggestions': 'Saved questions', resources: 'Learn about my diagnoses'}[view] }`;
 }
 function botanical() {
   return `<svg class="botanical" viewBox="0 0 360 340" fill="none" aria-hidden="true"><circle cx="183" cy="169" r="131" fill="#e3e9da"/><circle cx="223" cy="128" r="82" fill="#d9e3cf"/><path d="M170 301c8-71 21-133 57-222M179 241c-35-17-55-43-68-76M194 192c28-12 57-23 84-57" stroke="#5d7b5e" stroke-width="2"/><path d="M215 109c-15-51 27-74 48-70 6 34-8 60-48 70ZM200 157c-36-20-36-62-13-80 23 20 28 47 13 80ZM198 180c44 4 75-15 81-45-36-13-65 5-81 45ZM178 236c-41-3-68-30-65-66 36 4 59 29 65 66ZM178 257c46 9 80-4 92-34-34-20-70-6-92 34Z" fill="#99af88"/><path d="M215 109c10-11 25-23 36-46M200 157c-5-28-9-44-13-61M198 180c30-12 46-19 68-34M178 236c-27-24-42-42-55-58M178 257c31-10 50-15 78-26" stroke="#5d7b5e" stroke-width="1.4"/><circle cx="89" cy="101" r="5" fill="#bdc9ad"/><circle cx="290" cy="238" r="4" fill="#bdc9ad"/></svg>`;
@@ -275,9 +283,58 @@ function providerResults() {
   }
   return `<div class="find-care-trigger"><button class="primary" data-action="run-find-care">${icon('search')} Find care options</button></div>`;
 }
+async function fetchResources() {
+  if (!session.profile) return;
+  if (resourcesCache.loading || resourcesCache.results) return;
+  resourcesCache = { results: null, loading: true, error: null };
+  if (view === 'resources') render();
+  try {
+    const conds = Array.isArray(session.profile.conditions) ? session.profile.conditions : [session.profile.condition].filter(Boolean);
+    const result = await fetchConditionResources({ conditions: conds });
+    resourcesCache = { results: result, loading: false, error: null };
+  } catch (err) {
+    resourcesCache = { results: null, loading: false, error: err.message };
+    console.error('Resources agent:', err);
+  }
+  if (view === 'resources') render();
+}
 function resourceCard(r) { return `<a class="resource-card" href="${r.url}" target="_blank" rel="noopener noreferrer"><span class="resource-icon">${icon('book')}</span><div><span class="eyebrow">${r.source}</span><h3>${r.title}</h3><p>${r.text}</p><small>Read at the source · opens a new tab</small></div>${icon('external')}</a>`; }
 function resourcePage() {
-  return `${pageHeading('', 'Understanding, at your own pace.', '')}<div class="resource-notice">${icon('book')}<p>Educational information from NIH. These links can support a conversation with your care team; they do not replace medical advice.</p></div><div class="resource-tools"><div class="search-field">${icon('search')}<input id="resource-search" type="search" aria-label="Search educational resources" placeholder="Search resources" value="${escape(resourceQuery)}"></div><label>Show<select id="resource-topic"><option value="all" ${resourceTopic === 'all' ? 'selected' : ''}>All topics</option><option value="mine" ${resourceTopic === 'mine' ? 'selected' : ''}>My diagnosis & the basics</option></select></label></div><div class="resource-grid" id="resource-results">${resourceResults()}</div><section class="prepare-card"><span class="eyebrow">A CONVERSATION STARTER</span><h2>Questions you can bring to a first visit</h2><ul><li>What should I bring to my first appointment?</li><li>Do I need a referral or prior authorization?</li><li>Is this exact clinician and location in my plan’s network?</li><li>What costs should I confirm with my insurer?</li><li>Who can I contact with questions after my visit?</li></ul></section>`;
+  const conds = session.profile ? (Array.isArray(session.profile.conditions) ? session.profile.conditions : [session.profile.condition].filter(Boolean)).filter(c => c !== 'Not sure') : [];
+  const rs = resourcesCache;
+
+  if (rs.loading) {
+    return `${pageHeading('', 'Understanding, at your own pace.', '')}<div class="resource-notice">${icon('book')}<p>Peer-reviewed research matched to your diagnosis. These support a conversation with your care team — they do not replace medical advice.</p></div><div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p>ally AI is finding research for your diagnoses…</p></div>`;
+  }
+
+  if (rs.error) {
+    return `${pageHeading('', 'Understanding, at your own pace.', '')}<div class="resource-notice">${icon('book')}<p>Peer-reviewed research matched to your diagnosis. These support a conversation with your care team — they do not replace medical advice.</p></div><div class="ask-error"><p>Couldn't load research right now. <button class="text-button" data-action="run-fetch-resources">Try again</button></p></div>`;
+  }
+
+  if (!rs.results) {
+    return `${pageHeading('', 'Understanding, at your own pace.', '')}<div class="resource-notice">${icon('book')}<p>Peer-reviewed research matched to your diagnosis. These support a conversation with your care team — they do not replace medical advice.</p></div><div class="dash-empty">${icon('book')}<p>Set your preferences to see research matched to your diagnoses.</p><button class="primary" data-action="profile">Set my preferences ${icon('arrow')}</button></div>`;
+  }
+
+  const allResources = rs.results.resources || [];
+  const interactions = rs.results.interactions || [];
+  const tabs = conds.length > 1 ? ['all', ...conds] : conds;
+  const activeTab = resourcesTab;
+  const tabBar = tabs.length > 1 ? `<div class="resource-tabs" role="tablist">${tabs.map(t => `<button role="tab" class="resource-tab${activeTab === t ? ' active' : ''}" data-resource-tab="${escape(t)}" aria-selected="${activeTab === t}">${t === 'all' ? 'All diagnoses' : escape(t)}</button>`).join('')}</div>` : '';
+
+  let cards = '';
+  if (activeTab === 'all' && interactions.length) {
+    const interactionCards = interactions.map(r => `<a class="resource-card resource-card--interaction" href="${r.url}" target="_blank" rel="noopener noreferrer"><span class="resource-icon">${icon('activity')}</span><div><span class="eyebrow">${escape(r.type || 'Comorbidity research')} · ${escape((r.conditions || []).join(' & '))}</span><h3>${escape(r.title)}</h3><p>${escape(r.summary)}</p><small>Search results open in a new tab</small></div>${icon('external')}</a>`).join('');
+    const condCards = allResources.map(r => aiResourceCard(r)).join('');
+    cards = `<div class="resource-interaction-section"><span class="eyebrow">HOW YOUR DIAGNOSES RELATE</span><div class="resource-grid">${interactionCards}</div></div><div class="resource-all-section"><span class="eyebrow">BY DIAGNOSIS</span><div class="resource-grid">${condCards}</div></div>`;
+  } else {
+    const filtered = activeTab === 'all' ? allResources : allResources.filter(r => r.condition === activeTab);
+    cards = filtered.length ? `<div class="resource-grid">${filtered.map(r => aiResourceCard(r)).join('')}</div>` : `<p class="empty">No research found for this diagnosis.</p>`;
+  }
+
+  return `${pageHeading('', 'Understanding, at your own pace.', '')}<div class="resource-notice">${icon('book')}<p>Peer-reviewed research matched to your diagnosis. These support a conversation with your care team — they do not replace medical advice.</p></div>${tabBar}<div id="resource-results">${cards}</div><section class="prepare-card"><span class="eyebrow">A CONVERSATION STARTER</span><h2>Questions you can bring to a first visit</h2><ul><li>What should I bring to my first appointment?</li><li>Do I need a referral or prior authorization?</li><li>Is this exact clinician and location in my plan's network?</li><li>What costs should I confirm with my insurer?</li><li>Who can I contact with questions after my visit?</li></ul></section>`;
+}
+function aiResourceCard(r) {
+  return `<a class="resource-card" href="${r.url}" target="_blank" rel="noopener noreferrer"><span class="resource-icon">${icon('book')}</span><div><span class="eyebrow">${escape(r.source)}${r.type ? ' · ' + escape(r.type) : ''}</span><h3>${escape(r.title)}</h3><p>${escape(r.summary)}</p><small>Opens in a new tab · Search results page</small></div>${icon('external')}</a>`;
 }
 function resourceResults() {
   const list = resources.filter(r => resourceTopic === 'all' || !r.condition || r.condition === focusedCondition()).filter(r => `${r.title} ${r.text} ${r.source}`.toLowerCase().includes(resourceQuery.toLowerCase()));
@@ -800,6 +857,7 @@ document.addEventListener('click', event => {
     });
   }
   if (target.dataset.conditionSwitch) { switchCondition(target.dataset.conditionSwitch); }
+  if (target.dataset.resourceTab !== undefined) { resourcesTab = target.dataset.resourceTab; render(); }
   if (target.dataset.book) showBooking(target.dataset.book);
   if (target.dataset.chipTarget) { const inp = document.getElementById(target.dataset.chipTarget); if (inp) { inp.value = target.dataset.chipValue; inp.focus(); } }
   if (target.dataset.editProvider) { showAddProviderDialog(target.dataset.editProvider); }
@@ -817,7 +875,7 @@ document.addEventListener('click', event => {
     case 'close': dialog.close(); break;
     case 'walkthrough-start': dialog.close(); profileForm(); break;
     case 'home': navigate('welcome'); break;
-    case 'demo': session.profile = { ...demoProfile }; persist(); navigate('dashboard'); break;
+    case 'demo': session.profile = { ...demoProfile }; persist(); navigate('dashboard'); prefetchAllConditions(); break;
     case 'walkthrough': tourStart(); break;
     case 'onboard': profileForm(); break;
     case 'profile': profileForm(true); break;
@@ -829,6 +887,7 @@ document.addEventListener('click', event => {
     case 'clear-compare': comparison = []; render(); break;
     case 'clear-session': session = { profile: null, saved: [], savedSuggestions: [], appointments: [], tasks: [], myProviders: [], symptoms: [], treatments: [] }; comparison = []; askDoctorState = 'idle'; askDoctorResults = null; askDoctorError = null; persist(); dialog.close(); navigate('welcome'); break;
     case 'run-find-care': fetchAIForCondition(focusedCondition()); break;
+    case 'run-fetch-resources': resourcesCache = { results: null, loading: false, error: null }; fetchResources(); break;
     case 'check-ask-doctor': {
         const hasDash = (session.symptoms||[]).length > 0 || (session.treatments||[]).length > 0 || (session.myProviders||[]).length > 0;
         if (!hasDash) {
@@ -870,7 +929,7 @@ document.addEventListener('input', event => {
   if (event.target.id === 'resource-search') { resourceQuery = event.target.value; document.querySelector('#resource-results').innerHTML = resourceResults(); }
 });
 document.addEventListener('submit', event => {
-  if (event.target.id === 'profile-form') { event.preventDefault(); const fd = new FormData(event.target); const profileData = Object.fromEntries(fd); profileData.conditions = fd.getAll('conditions'); delete profileData.condition; if (!profileData.conditions.length) { toast('Please select at least one diagnosis.'); return; } session.profile = profileData; activeCondition = null; for (const k in aiCache) delete aiCache[k]; for (const k in bookingCache) delete bookingCache[k]; agentProviderCache = {}; comparison = []; persist(); dialog.close(); navigate('dashboard'); }
+  if (event.target.id === 'profile-form') { event.preventDefault(); const fd = new FormData(event.target); const profileData = Object.fromEntries(fd); profileData.conditions = fd.getAll('conditions'); delete profileData.condition; if (!profileData.conditions.length) { toast('Please select at least one diagnosis.'); return; } session.profile = profileData; activeCondition = null; for (const k in aiCache) delete aiCache[k]; for (const k in bookingCache) delete bookingCache[k]; agentProviderCache = {}; comparison = []; resourcesCache = { results: null, loading: false, error: null }; resourcesTab = 'all'; persist(); dialog.close(); navigate('dashboard'); prefetchAllConditions(); }
   if (event.target.id === 'booking-form') {
     event.preventDefault(); const id = event.target.dataset.id; const values = Object.fromEntries(new FormData(event.target));
     if (!session.appointments.some(a => a.id === id && a.date === values.date && a.time === values.time)) session.appointments.push({ id, ...values });

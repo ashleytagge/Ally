@@ -438,6 +438,80 @@ Rules:
     return;
   }
 
+
+  // POST /Ally/api/agent-resources — Condition Research Finder
+  if (req.method === 'POST' && pathname === '/Ally/api/agent-resources') {
+    try {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const { conditions } = JSON.parse(Buffer.concat(chunks).toString());
+
+      const condList = Array.isArray(conditions) ? conditions.filter(c => c !== 'Not sure') : [];
+      if (!condList.length) {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ resources: [], interactions: [] }));
+        return;
+      }
+
+      const userMessage = `Patient diagnoses: ${condList.join(', ')}`;
+
+      const result = await callAnthropic(
+        `You are Ally's Research Agent — a specialist in finding peer-reviewed medical research for patients with autoimmune conditions.
+
+Given a patient's diagnoses, return trusted peer-reviewed research sources and educational resources.
+
+CRITICAL URL RULES — read carefully:
+- For PubMed, ALWAYS use search URLs: https://pubmed.ncbi.nlm.nih.gov/?term=SEARCH+TERMS+HERE (replace spaces with +)
+  Example: https://pubmed.ncbi.nlm.nih.gov/?term=hashimoto+thyroiditis+treatment+review
+- For NIH condition pages: https://www.niams.nih.gov/health-topics/CONDITION-NAME or https://www.niddk.nih.gov/health-information/CONDITION
+- NEVER invent specific article DOIs, PMIDs, or individual article URLs — these will be wrong
+- PubMed search URLs are always safe because they always resolve to real results
+
+ALWAYS respond with valid JSON only — no markdown, no explanation:
+{
+  "resources": [
+    {
+      "title": "What this research or resource covers (descriptive, patient-friendly)",
+      "source": "e.g. 'PubMed · NCBI', 'NIH · NIAMS', 'NIH · NIDDK'",
+      "summary": "1-2 sentences: what this covers and why it matters for this patient",
+      "url": "Real URL following the rules above — PubMed search URL preferred",
+      "condition": "Exact condition name from the input list",
+      "type": "Review article | Clinical guideline | Patient education | Research database"
+    }
+  ],
+  "interactions": [
+    {
+      "title": "How the two conditions relate or overlap",
+      "source": "e.g. 'PubMed · NCBI'",
+      "summary": "1-2 sentences on the connection: shared mechanisms, comorbidity research, or overlapping treatment approaches",
+      "url": "PubMed search URL for the intersection",
+      "conditions": ["Condition A", "Condition B"],
+      "type": "Comorbidity research | Shared mechanisms | Multi-condition management"
+    }
+  ]
+}
+
+Rules:
+- 3-4 resources per condition — focus on recent review articles and authoritative patient education
+- interactions: only if 2+ diagnoses; show how the conditions relate (shared autoimmune pathways, common comorbidity research, overlapping symptom management). Empty array [] if only one condition.
+- Keep titles and summaries plain — written for a patient, not a clinician
+- Never output anything outside the JSON`,
+        userMessage,
+        process.env.RESOURCES_API_KEY || process.env.ANTHROPIC_API_KEY,
+      );
+
+      result.resources = Array.isArray(result.resources) ? result.resources : [];
+      result.interactions = Array.isArray(result.interactions) ? result.interactions : [];
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(result));
+    } catch (err) {
+      console.error('Resources agent error:', err.message);
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err.message }));
+    }
+    return;
+  }
+
   // Static file serving
   if (pathname === '/Ally') { res.writeHead(302, { Location: '/Ally/' }); return res.end(); }
   pathname = pathname.replace(/^\/Ally\//, '/');
