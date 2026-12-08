@@ -61,6 +61,11 @@ function focusedCondition() {
   const list = Array.isArray(session.profile.conditions) ? session.profile.conditions : [session.profile.condition].filter(Boolean);
   return activeCondition && list.includes(activeCondition) ? activeCondition : (list[0] || '');
 }
+function findCareCondition() {
+  // Uses the Find Care filter dropdown, not the dashboard pills
+  const conds = session.profile ? (Array.isArray(session.profile.conditions) ? session.profile.conditions : [session.profile.condition].filter(Boolean)) : [];
+  return filters.diagnosis !== 'all' ? filters.diagnosis : (conds[0] || '');
+}
 function fmtDate(ts) {
   if (!ts) return '';
   const d = new Date(ts);
@@ -244,7 +249,7 @@ function directory() {
   if (!session.profile) {
     return `${pageHeading('', 'Find Care', 'Set your diagnosis, insurance, and location to find care options near you.', '')}<div class="no-profile-prompt">${icon('search')}<p>ally needs a few details to find care options for you.</p><button class="primary" data-action="profile">Set my preferences ${icon('arrow')}</button></div>`;
   }
-  return `${pageHeading('', saved ? 'Saved providers' : 'Find Care', saved ? '' : `Care options for ${escape(focusedCondition())} in ${locations[session.profile.location].label}.`, `<button class="secondary" data-action="profile">Edit preferences</button>`)}${saved ? '' : filterControls()}<div id="provider-results">${providerResults()}</div>`;
+  return `${pageHeading('', saved ? 'Saved providers' : 'Find Care', saved ? '' : `Care options for ${escape(findCareCondition())} in ${locations[session.profile.location].label}.`, `<button class="secondary" data-action="profile">Edit preferences</button>`)}${saved ? '' : filterControls()}<div id="provider-results">${providerResults()}</div>`;
 }
 function savedSuggestionsPage() {
   const saved = session.savedSuggestions || [];
@@ -283,7 +288,7 @@ function savedQuestionCard(s) {
   return `<article class="care-gap-card"><div><span class="gap-label">${escape(s.diagnosis || 'Your care')}</span><strong>${escape(s.title)}</strong><p>${escape(s.detail)}</p><blockquote>${escape(s.question)}</blockquote></div><button class="text-button" data-unsave-suggestion="${escape(s.id)}">${icon('close')} Remove</button></article>`;
 }
 function providerResults() {
-  const activeDiag = (view !== 'saved' && filters.diagnosis !== 'all') ? filters.diagnosis : null;
+  const activeDiag = view !== 'saved' ? findCareCondition() : null;
   const aiS = getAIState(activeDiag || undefined);
   if (view !== 'saved' && aiS.loading) {
     return '<div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p id="provider-loading-msg">' + LOADING_MSGS[0] + '</p></div>';
@@ -876,7 +881,7 @@ document.addEventListener('click', event => {
     findAppointmentSlots({
       provider: p,
       location: locations[session.profile.location]?.label || session.profile.location,
-      condition: focusedCondition(),
+      condition: findCareCondition(),
     }).then(results => {
       bookingCache[id] = { loading: false, error: null, results };
       if (dialog.open) showAgentProvider(id);
@@ -917,7 +922,7 @@ document.addEventListener('click', event => {
     case 'compare': showComparison(); break;
     case 'clear-compare': comparison = []; render(); break;
     case 'clear-session': session = { profile: null, saved: [], savedSuggestions: [], appointments: [], tasks: [], myProviders: [], symptoms: [], treatments: [] }; comparison = []; askDoctorState = 'idle'; askDoctorResults = null; askDoctorError = null; persist(); dialog.close(); navigate('welcome'); break;
-    case 'run-find-care': fetchAIForCondition(focusedCondition()); break;
+    case 'run-find-care': fetchAIForCondition(findCareCondition()); break;
     case 'run-fetch-resources': resourcesCache = { results: null, loading: false, error: null }; fetchResources(); break;
     case 'check-ask-doctor': {
         const hasDash = (session.symptoms||[]).length > 0 || (session.treatments||[]).length > 0 || (session.myProviders||[]).length > 0;
