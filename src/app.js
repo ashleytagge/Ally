@@ -249,7 +249,7 @@ function directory() {
   if (!session.profile) {
     return `${pageHeading('', 'Find Care', 'Set your diagnosis, insurance, and location to find care options near you.', '')}<div class="no-profile-prompt">${icon('search')}<p>ally needs a few details to find care options for you.</p><button class="primary" data-action="profile">Set my preferences ${icon('arrow')}</button></div>`;
   }
-  return `${pageHeading('', saved ? 'Saved providers' : 'Find Care', saved ? '' : `Care options for ${escape(findCareCondition())} in ${locations[session.profile.location].label}.`, `<button class="secondary" data-action="profile">Edit preferences</button>`)}${saved ? '' : filterControls()}<div id="provider-results">${providerResults()}</div>`;
+  return `${pageHeading('', saved ? 'Saved providers' : 'Find Care', saved ? '' : `Care options in ${locations[session.profile.location].label}.`, `<button class="secondary" data-action="profile">Edit preferences</button>`)}${saved ? '' : filterControls()}<div id="provider-results">${providerResults()}</div>`;
 }
 function savedSuggestionsPage() {
   const saved = session.savedSuggestions || [];
@@ -287,33 +287,56 @@ function savedSuggestionsPage() {
 function savedQuestionCard(s) {
   return `<article class="care-gap-card"><div><span class="gap-label">${escape(s.diagnosis || 'Your care')}</span><strong>${escape(s.title)}</strong><p>${escape(s.detail)}</p><blockquote>${escape(s.question)}</blockquote></div><button class="text-button" data-unsave-suggestion="${escape(s.id)}">${icon('close')} Remove</button></article>`;
 }
+function allConditions() {
+  if (!session.profile) return [];
+  return (Array.isArray(session.profile.conditions) ? session.profile.conditions : [session.profile.condition].filter(Boolean));
+}
+function mergedAIState() {
+  // Combine cached results from every condition into one list, tagging each provider with its condition
+  const conds = allConditions();
+  const states = conds.map(c => ({ cond: c, s: aiCache[c] || { results: null, loading: false, error: null } }));
+  const anyLoading = states.some(({ s }) => s.loading);
+  const anyResults = states.some(({ s }) => s.results);
+  const errors = states.filter(({ s }) => s.error && !s.results).map(({ s }) => s.error);
+  const providers = [];
+  const seen = new Set();
+  states.forEach(({ cond, s }) => {
+    if (!s.results?.providers) return;
+    s.results.providers.forEach(p => {
+      const key = p.npi || p.name;
+      if (!seen.has(key)) { seen.add(key); providers.push({ ...p, _condition: cond }); }
+    });
+  });
+  return { anyLoading, anyResults, providers, errors, allDone: !anyLoading };
+}
 function providerResults() {
-  const activeDiag = view !== 'saved' ? findCareCondition() : null;
-  const aiS = getAIState(activeDiag || undefined);
-  if (view !== 'saved' && aiS.loading) {
-    return '<div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p id="provider-loading-msg">' + LOADING_MSGS[0] + '</p></div>';
-  }
-  if (view !== 'saved' && aiS.results) {
-    let list = aiS.results.providers;
-    if (filters.query) list = list.filter(p => `${p.name} ${p.specialty || ''}`.toLowerCase().includes(filters.query.toLowerCase()));
-    if (filters.inNetwork) list = list.filter(p => p.insurance?.status === 'in_network');
-    if (filters.distance !== 'any') list = list.filter(p => (p.distanceMiles || 0) <= Number(filters.distance));
-    if (filters.rating !== 'any') list = list.filter(p => (p.rating || 0) >= Number(filters.rating));
-    return `<div class="results-toolbar"><p role="status"><strong>${list.length}</strong> provider${list.length === 1 ? '' : 's'} found <span>· ${escape(locations[session.profile.location]?.label || session.profile.location)}</span></p></div>${list.length ? `<div class="provider-grid">${list.map(p => agentProviderCard(p)).join('')}</div>` : `<div class="empty">${icon('search')}<h2>No providers found.</h2><p>Try adjusting your preferences.</p></div>`}<p class="small muted" style="margin-top:1.5rem;text-align:center">Providers sourced from NPI Registry · Always call to confirm insurance, availability, and details before booking.</p>`;
-  }
-  if (!session.profile) return '';
   if (view === 'saved') {
-    // Collect saved providers from both static and AI caches
     const staticList = findProviders({ ...session.profile, condition: focusedCondition() }, {}, session.saved);
     const staticIds = new Set(staticList.map(p => p.id));
     const aiSaved = session.saved
       .filter(id => !staticIds.has(id) && agentProviderCache[id])
       .map(id => agentProviderCache[id]);
     const list = [...staticList, ...aiSaved];
-    const hasFindCare = aiSaved.length === 0 && staticList.length === 0;
     return `<div class="results-toolbar"><p role="status"><strong>${list.length}</strong> saved provider${list.length === 1 ? '' : 's'}</p></div>${list.length ? `<div class="provider-grid">${list.map(p => agentProviderCache[p.id] ? agentProviderCard(p) : providerCard(p)).join('')}</div>` : `<div class="empty">${icon('bookmark')}<h2>Your shortlist starts here.</h2><button class="secondary" data-action="find" style="margin-top:16px">Find care</button></div>`}`;
   }
-  if (aiS.error) {
+  if (!session.profile) return '';
+  const merged = mergedAIState();
+  if (merged.anyLoading && !merged.anyResults) {
+    return '<div class="ai-loading" role="status" aria-live="polite"><div class="loading-pulse"></div><p id="provider-loading-msg">' + LOADING_MSGS[0] + '</p></div>';
+  }
+  if (merged.anyResults) {
+    let list = merged.providers;
+    // Diagnosis filter — client-side only, no re-fetch
+    if (filters.diagnosis !== 'all') list = list.filter(p => p._condition === filters.diagnosis);
+    if (filters.query) list = list.filter(p => `${p.name} ${p.specialty || ''}`.toLowerCase().includes(filters.query.toLowerCase()));
+    if (filters.inNetwork) list = list.filter(p => p.insurance?.status === 'in_network');
+    if (filters.distance !== 'any') list = list.filter(p => (p.distanceMiles || 0) <= Number(filters.distance));
+    if (filters.rating !== 'any') list = list.filter(p => (p.rating || 0) >= Number(filters.rating));
+    const loc = escape(locations[session.profile.location]?.label || session.profile.location);
+    const stillLoading = merged.anyLoading ? `<p class="small muted" style="margin-top:8px">Still searching for more diagnoses…</p>` : '';
+    return `<div class="results-toolbar"><p role="status"><strong>${list.length}</strong> provider${list.length === 1 ? '' : 's'} found <span>· ${loc}</span></p></div>${stillLoading}${list.length ? `<div class="provider-grid">${list.map(p => agentProviderCard(p)).join('')}</div>` : `<div class="empty">${icon('search')}<h2>No providers found.</h2><p>Try adjusting your filters.</p></div>`}<p class="small muted" style="margin-top:1.5rem;text-align:center">Providers sourced from NPI Registry · Always call to confirm insurance, availability, and details before booking.</p>`;
+  }
+  if (merged.errors.length) {
     return `<div class="find-care-trigger"><p class="find-care-ready">Something went wrong finding providers. <button class="text-button" data-action="run-find-care">Try again</button></p></div>`;
   }
   return `<div class="find-care-trigger"><button class="primary" data-action="run-find-care">${icon('search')} Find care options</button></div>`;
@@ -922,7 +945,7 @@ document.addEventListener('click', event => {
     case 'compare': showComparison(); break;
     case 'clear-compare': comparison = []; render(); break;
     case 'clear-session': session = { profile: null, saved: [], savedSuggestions: [], appointments: [], tasks: [], myProviders: [], symptoms: [], treatments: [] }; comparison = []; askDoctorState = 'idle'; askDoctorResults = null; askDoctorError = null; persist(); dialog.close(); navigate('welcome'); break;
-    case 'run-find-care': fetchAIForCondition(findCareCondition()); break;
+    case 'run-find-care': allConditions().forEach(c => fetchAIForCondition(c)); break;
     case 'run-fetch-resources': resourcesCache = { results: null, loading: false, error: null }; fetchResources(); break;
     case 'check-ask-doctor': {
         const hasDash = (session.symptoms||[]).length > 0 || (session.treatments||[]).length > 0 || (session.myProviders||[]).length > 0;
@@ -950,7 +973,7 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('change', event => {
   const el = event.target;
-  if (el.dataset.filter) { filters[el.dataset.filter] = el.type === 'checkbox' ? el.checked : el.value; if (el.dataset.filter === 'diagnosis' && el.value !== 'all') fetchAIForCondition(el.value); document.querySelector('#provider-results').innerHTML = providerResults(); }
+  if (el.dataset.filter) { filters[el.dataset.filter] = el.type === 'checkbox' ? el.checked : el.value; document.querySelector('#provider-results').innerHTML = providerResults(); }
   if (el.dataset.compare) {
     if (el.checked && comparison.length === 3) { el.checked = false; toast('Compare up to three providers. Uncheck one to choose another.'); return; }
     comparison = el.checked ? [...comparison, el.dataset.compare] : comparison.filter(id => id !== el.dataset.compare);
