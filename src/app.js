@@ -257,7 +257,7 @@ function savedSuggestionsPage() {
 
   let cards = '';
   if (!saved.length) {
-    cards = `<div class="empty">${icon('leaf')}<h2>No saved questions yet.</h2><button class="secondary" data-action="go-generate-questions">Generate questions ${icon('arrow')}</button></div>`;
+    cards = `<div class="empty">${icon('leaf')}<h2>No saved questions yet.</h2><button class="secondary" style="margin-top:16px" data-action="go-generate-questions">Generate questions</button></div>`;
   } else if (!multiDiag || activeTab !== 'all') {
     // Single diagnosis or filtered tab — flat list
     const visible = activeTab === 'all' ? saved : saved.filter(s => s.diagnosis === activeTab);
