@@ -353,7 +353,7 @@ function resourcePage() {
 
   let cards = '';
   if (activeTab === 'all' && interactions.length) {
-    const interactionCards = interactions.map(r => `<a class="resource-card resource-card--interaction" href="${r.url}" target="_blank" rel="noopener noreferrer"><span class="resource-icon">${icon('activity')}</span><div><span class="eyebrow">${escape(r.type || 'Comorbidity research')} · ${escape((r.conditions || []).join(' & '))}</span><h3>${escape(r.title)}</h3><p>${escape(r.summary)}</p><small>Search results open in a new tab</small></div>${icon('external')}</a>`).join('');
+    const interactionCards = interactions.map(r => `<a class="resource-card resource-card--interaction" href="${r.url}" target="_blank" rel="noopener noreferrer"><span class="resource-icon">${icon('activity')}</span><div><span class="eyebrow">${escape(r.type || 'Comorbidity research')} · ${escape((r.conditions || []).join(' & '))}</span><h3>${escape(r.title)}</h3><p>${escape(r.summary)}</p><small>Opens in a new tab</small></div>${icon('external')}</a>`).join('');
     const condCards = allResources.map(r => aiResourceCard(r)).join('');
     cards = `<div class="resource-interaction-section"><span class="eyebrow">HOW YOUR DIAGNOSES RELATE</span><div class="resource-grid">${interactionCards}</div></div><div class="resource-all-section"><span class="eyebrow">BY DIAGNOSIS</span><div class="resource-grid">${condCards}</div></div>`;
   } else {
@@ -364,7 +364,7 @@ function resourcePage() {
   return `${pageHeading('', 'Understanding, at your own pace.', '')}<div class="resource-notice">${icon('book')}<p>Peer-reviewed research matched to your diagnosis. These support a conversation with your care team — they do not replace medical advice.</p></div>${tabBar}<div id="resource-results">${cards}</div>`;
 }
 function aiResourceCard(r) {
-  return `<a class="resource-card" href="${r.url}" target="_blank" rel="noopener noreferrer"><span class="resource-icon">${icon('book')}</span><div><span class="eyebrow">${escape(r.source)}${r.type ? ' · ' + escape(r.type) : ''}</span><h3>${escape(r.title)}</h3><p>${escape(r.summary)}</p><small>Opens in a new tab · Search results page</small></div>${icon('external')}</a>`;
+  return `<a class="resource-card" href="${r.url}" target="_blank" rel="noopener noreferrer"><span class="resource-icon">${icon('book')}</span><div><span class="eyebrow">${escape(r.source)}${r.type ? ' · ' + escape(r.type) : ''}</span><h3>${escape(r.title)}</h3><p>${escape(r.summary)}</p><small>Opens in a new tab</small></div>${icon('external')}</a>`;
 }
 function resourceResults() {
   const list = resources.filter(r => resourceTopic === 'all' || !r.condition || r.condition === focusedCondition()).filter(r => `${r.title} ${r.text} ${r.source}`.toLowerCase().includes(resourceQuery.toLowerCase()));

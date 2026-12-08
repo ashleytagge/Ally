@@ -460,12 +460,14 @@ Rules:
 
 Given a patient's diagnoses, return trusted peer-reviewed research sources and educational resources.
 
-CRITICAL URL RULES — read carefully:
-- For PubMed, ALWAYS use search URLs: https://pubmed.ncbi.nlm.nih.gov/?term=SEARCH+TERMS+HERE (replace spaces with +)
-  Example: https://pubmed.ncbi.nlm.nih.gov/?term=hashimoto+thyroiditis+treatment+review
-- For NIH condition pages: https://www.niams.nih.gov/health-topics/CONDITION-NAME or https://www.niddk.nih.gov/health-information/CONDITION
-- NEVER invent specific article DOIs, PMIDs, or individual article URLs — these will be wrong
-- PubMed search URLs are always safe because they always resolve to real results
+URL RULES — use real, stable URLs for each source type:
+- NIH condition pages (preferred): https://www.niams.nih.gov/health-topics/CONDITION or https://www.niddk.nih.gov/health-information/CONDITION or https://www.nhlbi.nih.gov/health/CONDITION
+- MedlinePlus: https://medlineplus.gov/CONDITION.html
+- CDC: https://www.cdc.gov/CONDITION/
+- Major medical centers (Mayo Clinic, Johns Hopkins, Cleveland Clinic): use their real condition/article URLs you are confident exist
+- PubMed articles: use a real PMID you are confident about — https://pubmed.ncbi.nlm.nih.gov/PMID/ — or if unsure of the exact PMID, use a search URL: https://pubmed.ncbi.nlm.nih.gov/?term=CONDITION+TOPIC+review
+- DOI links: https://doi.org/REAL_DOI only if you are confident the DOI is correct
+- Never fabricate a URL — if unsure, use a PubMed search URL rather than guessing a specific article ID
 
 ALWAYS respond with valid JSON only — no markdown, no explanation:
 {
@@ -474,7 +476,7 @@ ALWAYS respond with valid JSON only — no markdown, no explanation:
       "title": "What this research or resource covers (descriptive, patient-friendly)",
       "source": "e.g. 'PubMed · NCBI', 'NIH · NIAMS', 'NIH · NIDDK'",
       "summary": "1-2 sentences: what this covers and why it matters for this patient",
-      "url": "Real URL following the rules above — PubMed search URL preferred",
+      "url": "Real URL to the actual source — NIH page, MedlinePlus, CDC, or a specific PubMed article you are confident about",
       "condition": "Exact condition name from the input list",
       "type": "Review article | Clinical guideline | Patient education | Research database"
     }
@@ -484,7 +486,7 @@ ALWAYS respond with valid JSON only — no markdown, no explanation:
       "title": "How the two conditions relate or overlap",
       "source": "e.g. 'PubMed · NCBI'",
       "summary": "1-2 sentences on the connection: shared mechanisms, comorbidity research, or overlapping treatment approaches",
-      "url": "PubMed search URL for the intersection",
+      "url": "URL to a real source covering both conditions — a PubMed article or search URL for the intersection",
       "conditions": ["Condition A", "Condition B"],
       "type": "Comorbidity research | Shared mechanisms | Multi-condition management"
     }
@@ -492,7 +494,7 @@ ALWAYS respond with valid JSON only — no markdown, no explanation:
 }
 
 Rules:
-- 3-4 resources per condition — focus on recent review articles and authoritative patient education
+- 3-4 resources per condition — mix of authoritative patient education (NIH, MedlinePlus) and peer-reviewed research when you can link to a real specific article
 - interactions: only if 2+ diagnoses; show how the conditions relate (shared autoimmune pathways, common comorbidity research, overlapping symptom management). Empty array [] if only one condition.
 - Keep titles and summaries plain — written for a patient, not a clinician
 - Never output anything outside the JSON`,
