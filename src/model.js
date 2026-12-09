@@ -26,9 +26,27 @@ export function findProviders(profile, filters, savedOnly = null) {
 }
 export function validProfile(p) { if (!p) return false; const conds = Array.isArray(p.conditions) ? p.conditions : (p.condition ? [p.condition] : []); return conds.length > 0 && conds.every(c => conditions.includes(c)) && insurers.includes(p.insurance) && Object.hasOwn(locations, p.location); }
 // Session-only storage avoids retaining diagnosis/insurance after the browser session.
-const DEFAULT_PROVIDERS = [];
-const DEFAULT_SYMPTOMS = [];
-const DEFAULT_TREATMENTS = [];
+const DEFAULT_PROVIDERS = [
+  {
+    id: 'demo-pcp-1',
+    name: 'Dr. Rachel Kim',
+    office: 'Utah Valley Family Medicine',
+    specialty: 'Primary Care',
+    isCurrent: true,
+    inNetwork: true,
+  },
+];
+const DEFAULT_SYMPTOMS = [
+  { id: 'demo-sym-1', name: 'Fatigue', severity: 3, addedAt: 1762732800000, severityHistory: [] },
+  { id: 'demo-sym-2', name: 'Brain fog', severity: 2, addedAt: 1763424000000, severityHistory: [] },
+  { id: 'demo-sym-3', name: 'Cold sensitivity', severity: 2, addedAt: 1764028800000, severityHistory: [] },
+  { id: 'demo-sym-4', name: 'Hair thinning', severity: 1, addedAt: 1764633600000, severityHistory: [] },
+];
+const DEFAULT_TREATMENTS = [
+  { id: 'demo-treat-1', name: 'Levothyroxine 50mcg', type: 'Medication', status: 'partial', sideEffects: false, sideEffectsDetail: '', addedAt: 1762732800000, statusHistory: [] },
+  { id: 'demo-treat-2', name: 'Selenium supplement', type: 'Supplement', status: 'working', sideEffects: false, sideEffectsDetail: '', addedAt: 1763424000000, statusHistory: [] },
+  { id: 'demo-treat-3', name: 'Gluten-free diet', type: 'Lifestyle', status: 'working', sideEffects: false, sideEffectsDetail: '', addedAt: 1764028800000, statusHistory: [] },
+];
 
 export function readState(storage) {
   try {

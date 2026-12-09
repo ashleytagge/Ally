@@ -30,4 +30,4 @@ export const resources = [
   { title: 'A guide to celiac disease', source: 'NIH · NIDDK', topic: 'Your diagnosis', condition: 'Celiac disease', url: 'https://www.niddk.nih.gov/health-information/digestive-diseases/celiac-disease', text: 'An introduction to celiac disease and topics to discuss with your care team.' },
   { title: 'Understanding Hashimoto’s disease', source: 'NIH · NIDDK', topic: 'Your diagnosis', condition: 'Hashimoto’s thyroiditis', url: 'https://www.niddk.nih.gov/health-information/endocrine-diseases/hashimotos-disease', text: 'Information about Hashimoto’s disease from NIDDK.' },
 ];
-export const demoProfile = { condition: conditions[0], conditions: [conditions[0]], insurance: 'Aetna', location: 'denver' };
+export const demoProfile = { condition: conditions[0], conditions: [conditions[0]], insurance: 'Select Health', location: 'provo' };
