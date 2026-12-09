@@ -162,7 +162,8 @@ function welcome() {
   return `<div class="welcome-hero"><div class="welcome-left">${botanical()}</div><div class="welcome-content"><h1 tabindex="-1">Meet <em>ally</em>. Your partner in autoimmune care.</h1><div class="welcome-feature-cards"><div class="welcome-feature-card"><div class="feature-icon-wrap">${icon('search')}</div><span>Find the right care</span></div><div class="welcome-feature-card"><div class="feature-icon-wrap">${icon('activity')}</div><span>Uncover the questions you didn't know to ask</span></div><div class="welcome-feature-card"><div class="feature-icon-wrap">${icon('book')}</div><span>Make sense of your diagnosis</span></div></div><div class="welcome-actions"><button class="primary" data-action="onboard">Get started</button><button class="secondary welcome-walkthrough" data-action="walkthrough">New here? Take a quick tour</button></div></div></div><p class="welcome-disclaimer">Prototype · Providers and availability are fictional · AI suggestions are not medical advice · Nothing is saved after your session</p>`;
 }
 function profileForm(edit = false) {
-  const p = edit ? session.profile : null;
+  const DEMO_DEFAULTS = { conditions: ['Hashimoto’s thyroiditis'], insurance: 'Select Health', location: 'provo' };
+  const p = edit ? session.profile : DEMO_DEFAULTS;
   const diagChecks = conditions.map(c => {
     const sel = p?.conditions?.includes(c) ? ' checked' : '';
     return `<label class="check-label"><input type="checkbox" name="conditions" value="${escape(c)}"${sel}>${escape(c)}</label>`;
